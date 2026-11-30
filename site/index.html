@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barista: keeps your Mac awake while your AI agents work</title>
+<meta name="description" content="A macOS menu bar app that keeps your Mac awake while Claude Code, Codex and other coding agents are working, and lets it sleep when they are all waiting for you.">
+<meta property="og:title" content="Barista">
+<meta property="og:description" content="Keeps your Mac awake while your AI coding agents work, and lets it sleep when they are done.">
+<meta property="og:image" content="https://barista.pedrosousa.me/icon.png">
+<meta name="theme-color" content="#1c1410">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
+<style>
+:root {
+  --espresso: #1c1410;
+  --roast: #2a1e17;
+  --porcelain: #f3eee7;
+  --steam: #b9ada1;
+  --crema: #d9a35b;
+  --line: rgba(243, 238, 231, 0.12);
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "Atkinson Hyperlegible Next", -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--espresso);
+  color: var(--porcelain);
+  font: 400 1.0625rem/1.6 var(--sans);
+}
+a { color: var(--crema); text-underline-offset: 0.2em; }
+a:hover { color: var(--porcelain); }
+:focus-visible { outline: 2px solid var(--crema); outline-offset: 3px; border-radius: 4px; }
+img { max-width: 100%; height: auto; display: block; }
+
+.wrap { max-width: 68rem; margin: 0 auto; padding-inline: max(1.25rem, env(safe-area-inset-left)); }
+
+/* The menu bar: the one moving part of the page. */
+.menubar {
+  position: relative;
+  height: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.1rem;
+  padding-inline: 1.25rem;
+  background: rgba(42, 30, 23, 0.82);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--line);
+  font: 500 0.875rem/1 -apple-system, "SF Pro Text", var(--sans);
+  color: var(--porcelain);
+}
+.menubar .item { display: inline-flex; align-items: center; gap: 0.3rem; opacity: 0.85; }
+.menubar .barista { opacity: 1; padding: 0.2rem 0.45rem; border-radius: 5px; background: rgba(243, 238, 231, 0.1); }
+.menubar .count { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 0.6em; }
+.menubar .clock { opacity: 0.85; }
+.menubar svg { width: 1.15rem; height: 1.15rem; }
+.menubar .status { margin-right: auto; color: var(--steam); font-weight: 400; }
+@media (max-width: 34rem) {
+  .menubar .hide-sm { display: none; }
+}
+
+header.hero { padding-block: clamp(3rem, 9vw, 6.5rem) clamp(2.5rem, 6vw, 4.5rem); }
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+@media (max-width: 52rem) { .hero-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.brand { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 2rem; }
+.brand img { width: 3rem; height: 3rem; }
+.brand span { font: 600 1.375rem/1 var(--serif); letter-spacing: 0.01em; }
+
+h1 {
+  font: 600 clamp(2.5rem, 6.2vw, 4.4rem)/1.02 var(--serif);
+  letter-spacing: -0.015em;
+  margin: 0 0 1.25rem;
+  max-width: 14ch;
+  text-wrap: balance;
+}
+.lede { font-size: 1.1875rem; color: var(--steam); max-width: 34rem; margin: 0 0 2rem; }
+
+.install {
+  display: flex;
+  align-items: stretch;
+  max-width: 34rem;
+  border: 1px solid rgba(217, 163, 91, 0.45);
+  border-radius: 10px;
+  background: var(--roast);
+  overflow: hidden;
+}
+.install code {
+  flex: 1;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  font: 400 0.9375rem/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+.install button {
+  flex: none;
+  border: 0;
+  border-left: 1px solid rgba(217, 163, 91, 0.45);
+  background: transparent;
+  color: var(--crema);
+  font: 600 0.9375rem var(--sans);
+  padding: 0 1.1rem;
+  cursor: pointer;
+  min-width: 5.5rem;
+}
+.install button:hover { background: rgba(217, 163, 91, 0.12); }
+.fineprint { margin: 0.85rem 0 0; font-size: 0.9375rem; color: var(--steam); }
+.fineprint a { color: var(--porcelain); }
+
+.shot { justify-self: center; width: min(100%, 22rem); }
+.shot img { border-radius: 20px; box-shadow: 0 2px 0 rgba(243, 238, 231, 0.06), 0 40px 90px -30px rgba(0, 0, 0, 0.8); }
+
+section { padding-block: clamp(2.75rem, 6vw, 4.5rem); border-top: 1px solid var(--line); }
+h2 { font: 600 clamp(1.75rem, 3.4vw, 2.4rem)/1.12 var(--serif); margin: 0 0 1.25rem; max-width: 22ch; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 3rem); }
+@media (max-width: 52rem) { .cols { grid-template-columns: 1fr; } }
+.cols h3 { font: 600 1.25rem/1.25 var(--serif); margin: 0 0 0.5rem; }
+.cols p { margin: 0; color: var(--steam); }
+
+.features { list-style: none; padding: 0; margin: 0; columns: 2 22rem; column-gap: 3rem; }
+.features li { break-inside: avoid; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.features strong { color: var(--porcelain); font-weight: 600; }
+.features span { color: var(--steam); }
+
+.prose { max-width: 40rem; color: var(--steam); }
+.prose p { margin: 0 0 1rem; }
+.prose strong { color: var(--porcelain); font-weight: 600; }
+
+footer { border-top: 1px solid var(--line); padding-block: 2rem 3rem; color: var(--steam); font-size: 0.9375rem; }
+footer p { margin: 0 0 0.4rem; }
+footer .links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="menubar" role="img" aria-label="A Mac menu bar with Barista's cup and the number of agents working">
+  <span class="status" id="status" aria-hidden="true">3 agents working. Mac stays awake.</span>
+  <span class="item barista" aria-hidden="true">
+    <svg viewBox="0 0 18 18" id="cup">
+      <path id="cup-body" d="M3.6 6.4 H12.4 V8.6 C12.4 11.6 10.6 13.4 8 13.4 C5.4 13.4 3.6 11.6 3.6 8.6 Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M12.3 7.6 H13.2 C14.6 7.6 15.4 8.4 15.4 9.6 C15.4 10.8 14.4 11.6 13 11.6 H12 M2.2 15.6 H15.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="count" id="count">3</span>
+  </span>
+  <span class="item hide-sm" aria-hidden="true">
+    <svg viewBox="0 0 18 18"><path d="M2.5 7.5 C6.2 4 11.8 4 15.5 7.5 M5 10 C7.3 7.9 10.7 7.9 13 10 M7.4 12.4 C8.3 11.6 9.7 11.6 10.6 12.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="9" cy="14.6" r="1.1" fill="currentColor"/></svg>
+  </span>
+  <span class="item clock hide-sm" aria-hidden="true">Mon 9:41</span>
+</div>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="brand"><img src="icon.png" alt="" width="48" height="48"><span>Barista</span></div>
+      <h1>Keeps your Mac awake while your agents work.</h1>
+      <p class="lede">Barista lives in the menu bar and watches Claude Code, Codex and other coding agents. While one is working, the Mac stays up. Ten minutes after the last one starts waiting for you, it lets the Mac sleep.</p>
+      <div class="install">
+        <code id="cmd">brew install --cask pedrosousa13/tap/barista</code>
+        <button type="button" id="copy">Copy</button>
+      </div>
+      <p class="fineprint">Free and open source. Signed and notarized, for Apple Silicon Macs on macOS 13 or later. <a href="https://github.com/pedrosousa13/barista/releases/latest">Download the app</a> or <a href="https://github.com/pedrosousa13/barista">read the source</a>.</p>
+    </div>
+    <div class="shot">
+      <img src="popover.png" alt="Barista's popover: Claude Code sessions marked working or waiting, a Codex session, and buttons to keep the Mac awake for a set time" width="680" height="752">
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap">
+      <h2>It knows working from waiting.</h2>
+      <div class="cols">
+        <div>
+          <h3>Nothing to install in your agents</h3>
+          <p>No hooks, no root, no password. Barista reads the process list and the transcripts the agents already write.</p>
+        </div>
+        <div>
+          <h3>Holds only while it matters</h3>
+          <p>An agent mid-turn keeps the Mac up. When every session is waiting for you, a ten-minute grace period runs out and the Mac sleeps on schedule.</p>
+        </div>
+        <div>
+          <h3>The same call as caffeinate</h3>
+          <p>It holds one system sleep assertion, exactly like <code>caffeinate</code>, and lets go the moment the work is done.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>What it does</h2>
+      <ul class="features">
+        <li><strong>Shows each session by name.</strong> <span>Working or waiting, with the app it runs in. Click one to bring that app forward.</span></li>
+        <li><strong>Tells you when an agent is done.</strong> <span>An optional notification when a long turn ends and the agent waits for you.</span></li>
+        <li><strong>Lets you hold it yourself.</strong> <span>30 minutes up to 8 hours, or until you turn it off, with the screen on if you want.</span></li>
+        <li><strong>Pauses on request.</strong> <span>For 30 minutes, an hour, 2 hours, or until you resume.</span></li>
+        <li><strong>Lists other apps keeping the Mac awake.</strong> <span>A forgotten caffeinate, an Xcode test run, a video call.</span></li>
+        <li><strong>Gives up on low battery.</strong> <span>At 20% or less on battery it drops every hold until you plug in.</span></li>
+        <li><strong>Takes orders from scripts.</strong> <span><code>open -g "barista://hold?minutes=60"</code> and friends.</span></li>
+        <li><strong>Lets you pick the cup.</strong> <span>Demitasse, classic cup, milk jug, takeaway, or the cup from above.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap prose">
+      <h2>Works with</h2>
+      <p><strong>Claude Code</strong> and <strong>Codex CLI</strong> are read from their own transcripts, the most precise signal. <strong>Gemini CLI</strong>, <strong>Copilot CLI</strong> and <strong>opencode</strong> are watched through their CPU use. Batch jobs such as <strong>ffmpeg</strong> keep the Mac awake until they exit.</p>
+      <p>Working and waiting are estimates. A long, quiet tool call can read as waiting, so use a manual hold for anything that must run unattended overnight. Closing the lid on battery still sleeps the Mac.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Barista started as a fork of <a href="https://github.com/karanb192/crema">Crema</a> by Karan Bansal. MIT licensed.</p>
+    <p class="links"><a href="https://github.com/pedrosousa13/barista">Source on GitHub</a><a href="https://github.com/pedrosousa13/barista/releases">Releases</a><a href="https://github.com/pedrosousa13/barista/blob/main/docs/how-it-works.md">How detection works</a></p>
+  </div>
+</footer>
+
+<script>
+// One orchestrated moment: agents finish one by one, then the Mac may sleep.
+(() => {
+  const count = document.getElementById("count");
+  const status = document.getElementById("status");
+  const body = document.getElementById("cup-body");
+  const states = [
+    [3, "3 agents working. Mac stays awake."],
+    [2, "2 agents working. Mac stays awake."],
+    [1, "1 agent working. Mac stays awake."],
+    [0, "Everyone is waiting on you. Mac can sleep."],
+  ];
+  const show = ([n, text]) => {
+    count.textContent = n ? String(n) : "";
+    status.textContent = text;
+    body.setAttribute("fill", n ? "currentColor" : "none");
+  };
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let i = 0;
+    setInterval(() => { i = (i + 1) % states.length; show(states[i]); }, 2200);
+  }
+
+  const button = document.getElementById("copy");
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById("cmd").textContent);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select it";
+    }
+    setTimeout(() => { button.textContent = "Copy"; }, 1800);
+  });
+})();
+</script>
+</body>
+</html>
