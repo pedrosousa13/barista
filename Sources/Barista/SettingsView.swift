@@ -5,8 +5,6 @@ import BaristaCore
 /// Barista's settings window: preferences that do not change while you
 /// work, kept out of the popover.
 struct SettingsView: View {
-    static let windowID = "settings"
-
     @EnvironmentObject private var model: AppModel
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 

@@ -1,0 +1,210 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// The menu bar item and its popover panel, in AppKit.
+///
+/// SwiftUI's MenuBarExtra window resizes from its bottom-left corner and
+/// animates while it does, so a popover whose content grows or shrinks
+/// (a session ending, "N more" expanding) slid away from the menu bar. Here
+/// Barista owns the panel: every content size change sets the frame with the
+/// top edge held under the status item.
+@MainActor
+final class StatusBarController: NSObject, NSWindowDelegate {
+    private let model: AppModel
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let panel: PopoverPanel
+    private let hosting: NSHostingView<AnyView>
+    /// SwiftUI's size for the content right now.
+    private var contentSize: CGSize { hosting.fittingSize }
+    private var clickMonitor: Any?
+    private var modelChanges: AnyCancellable?
+    private var layoutChanges: NSObjectProtocol?
+
+    init(model: AppModel) {
+        self.model = model
+        hosting = NSHostingView(rootView: AnyView(PopoverView().environmentObject(model).fixedSize()))
+        panel = PopoverPanel(content: hosting)
+        super.init()
+        panel.delegate = self
+
+        if let button = statusItem.button {
+            button.target = self
+            button.action = #selector(togglePanel)
+            button.imagePosition = .imageLeading
+        }
+        updateButton()
+        // objectWillChange fires before the new value lands; read it a tick
+        // later. A model change can change the popover's height too.
+        modelChanges = model.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.updateButton()
+                self?.fitPanel()
+            }
+        }
+        // The popover's own layout changes ("N more", "Show fewer").
+        layoutChanges = NotificationCenter.default.addObserver(forName: .baristaPopoverLayoutChanged, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.fitPanel() } }
+        }
+    }
+
+    // MARK: - Menu bar item
+
+    private func updateButton() {
+        guard let button = statusItem.button else { return }
+        if let image = model.iconImage {
+            button.image = image
+        } else {
+            let symbol = NSImage(systemSymbolName: model.iconSymbol, accessibilityDescription: "Barista")
+            symbol?.isTemplate = true
+            button.image = symbol
+        }
+        if let count = model.iconCount {
+            button.attributedTitle = NSAttributedString(string: " \(count)", attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
+                .baselineOffset: 0.5,
+            ])
+        } else {
+            button.title = ""
+        }
+        button.toolTip = model.headline
+    }
+
+    // MARK: - Panel
+
+    @objc private func togglePanel() {
+        panel.isVisible ? closePanel() : openPanel()
+    }
+
+    func openPanel() {
+        fitPanel()
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        statusItem.button?.highlight(true)
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in self?.closePanel() }
+        }
+    }
+
+    func closePanel() {
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
+        statusItem.button?.highlight(false)
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        closePanel()
+    }
+
+    /// Size the panel to its content and hang it from the status item:
+    /// centred under the item, kept on screen, top edge fixed.
+    private func fitPanel() {
+        let size = contentSize
+        guard size.width > 0, size.height > 0 else { return }
+        // The item's place in the menu bar. A menu bar manager (Bartender,
+        // Ice, Thaw) can hide it; a hidden item's window is not visible, and
+        // then the popover hangs from the top-right of the main screen.
+        var anchor: NSRect?
+        if let button = statusItem.button, let buttonWindow = button.window,
+           buttonWindow.occlusionState.contains(.visible) {
+            let rect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+            if NSScreen.screens.contains(where: { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) }) {
+                anchor = rect
+            }
+        }
+        let screen = anchor.flatMap { rect in
+            NSScreen.screens.first { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) }
+        } ?? NSScreen.main
+        guard let screen else { return }
+        let visible = screen.visibleFrame
+        let top = min((anchor?.minY ?? visible.maxY) - 4, visible.maxY)
+        var x = (anchor?.midX ?? visible.maxX) - size.width / 2
+        x = min(max(x, visible.minX + 6), visible.maxX - size.width - 6)
+        let height = min(size.height, top - visible.minY - 6)
+        let frame = NSRect(x: x, y: top - height, width: size.width, height: height)
+        guard frame != panel.frame else { return }
+        panel.setFrame(frame, display: true)
+        panel.contentView?.subviews.first?.frame = panel.contentView?.bounds ?? .zero
+        panel.invalidateShadow()   // the shadow follows the rounded mask
+    }
+}
+
+/// A borderless, rounded panel that can take keyboard focus, like a menu
+/// bar app's popover without the arrow.
+final class PopoverPanel: NSPanel {
+    init(content: NSView) {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        isFloatingPanel = true
+        level = .statusBar
+        hidesOnDeactivate = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        isReleasedWhenClosed = false
+
+        // Rounded with a mask image, not a layer corner radius: a layer mask
+        // leaves bright fringe pixels on the corners against dark backgrounds.
+        let background = NSVisualEffectView()
+        background.material = .popover
+        background.state = .active
+        background.blendingMode = .behindWindow
+        background.maskImage = Self.roundedMask(radius: 12)
+        // Autoresizing, not constraints: with constraints AppKit would resize
+        // the window to the content itself, from its bottom-left corner,
+        // before StatusBarController could hold the top. Only fitPanel sizes it.
+        content.translatesAutoresizingMaskIntoConstraints = true
+        content.autoresizingMask = [.width, .height]
+        background.addSubview(content)
+        self.contentView = background
+    }
+
+    private static func roundedMask(radius: CGFloat) -> NSImage {
+        let edge = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.set()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    /// Escape closes the popover, as it does a menu.
+    override func cancelOperation(_ sender: Any?) {
+        (delegate as? StatusBarController)?.closePanel()
+    }
+}
+
+/// The settings window, in AppKit so it opens from the popover and from
+/// `barista://settings` alike.
+@MainActor
+final class SettingsWindowController {
+    private var window: NSWindow?
+    private let model: AppModel
+
+    init(model: AppModel) {
+        self.model = model
+    }
+
+    func show() {
+        if window == nil {
+            let hosting = NSHostingController(rootView: SettingsView().environmentObject(model))
+            hosting.sizingOptions = [.preferredContentSize]
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "Barista Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            self.window = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}

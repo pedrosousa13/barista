@@ -9,6 +9,7 @@ import Foundation
 ///     open -g "barista://resume"
 ///     open -g "barista://screen?on=1"       # keep the screen on too (on=0 to stop)
 ///     open "barista://settings"             # open the settings window
+///     open "barista://open"                 # open the popover
 enum URLCommand: Equatable {
     case hold(minutes: Int?)
     case release
@@ -16,6 +17,7 @@ enum URLCommand: Equatable {
     case resume
     case screen(on: Bool)
     case settings
+    case open
 
     init?(_ url: URL) {
         guard url.scheme?.lowercased() == "barista",
@@ -34,6 +36,7 @@ enum URLCommand: Equatable {
         case "pause": self = .pause(minutes: minutes ?? nil)
         case "resume": self = .resume
         case "settings": self = .settings
+        case "open": self = .open
         case "screen":
             guard let on = value("on") else { return nil }
             self = .screen(on: ["1", "true", "on", "yes"].contains(on.lowercased()))
@@ -51,12 +54,16 @@ extension AppModel {
         case .resume: resume()
         case .screen(let on): setScreenOn(on)
         case .settings: NotificationCenter.default.post(name: .baristaOpenSettings, object: nil)
+        case .open: NotificationCenter.default.post(name: .baristaOpenPopover, object: nil)
         }
     }
 }
 
 extension Notification.Name {
-    /// Asks the always-present menu bar label to open the settings window,
-    /// for callers without SwiftUI's openWindow (the URL handler).
+    /// Opens the settings window (AppDelegate listens), from the popover's
+    /// gear button and from `barista://settings`.
     static let baristaOpenSettings = Notification.Name("BaristaOpenSettings")
+    static let baristaOpenPopover = Notification.Name("BaristaOpenPopover")
+    /// The popover's content changed height on its own ("N more").
+    static let baristaPopoverLayoutChanged = Notification.Name("BaristaPopoverLayoutChanged")
 }

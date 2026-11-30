@@ -6,7 +6,6 @@ import BaristaCore
 /// rules and the sessions they cover, then the "right now" intent chips.
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.openWindow) private var openWindow
     @State private var hoveredSession: pid_t?
     /// Agents whose full session list is shown, past the first five.
     @State private var expandedRules: Set<String> = []
@@ -175,6 +174,7 @@ struct PopoverView: View {
     private func moreRow(ruleID: String, expanded: Bool, hidden: Int, hiddenWorking: Int) -> some View {
         Button {
             if expanded { expandedRules.remove(ruleID) } else { expandedRules.insert(ruleID) }
+            NotificationCenter.default.post(name: .baristaPopoverLayoutChanged, object: nil)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: expanded ? "chevron.up" : "chevron.down")
@@ -326,8 +326,7 @@ struct PopoverView: View {
                 }
                 Spacer()
                 footerButton("Settings…", systemImage: "gearshape") {
-                    openWindow(id: SettingsView.windowID)
-                    NSApp.activate(ignoringOtherApps: true)
+                    NotificationCenter.default.post(name: .baristaOpenSettings, object: nil)
                 }
                 .keyboardShortcut(",", modifiers: .command)
                 .help("Open Barista settings (⌘,)")
@@ -370,9 +369,10 @@ struct PopoverView: View {
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
+                .focusable(false)
                 .background(menuPinActive ? accent.opacity(0.16) : Color.secondary.opacity(0.1))
                 .foregroundStyle(menuPinActive ? accent : Color.primary)
-                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
                 .help("Longer holds: 3 to 8 hours, or until you turn it off")
             }
         }
