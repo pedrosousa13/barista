@@ -86,7 +86,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
 
     func openPanel() {
         fitPanel()
-        NSApp.activate(ignoringOtherApps: true)
+        SettingsWindowController.activateApp()
         panel.makeKeyAndOrderFront(nil)
         statusItem.button?.highlight(true)
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
@@ -205,14 +205,38 @@ final class SettingsWindowController {
         if window == nil {
             let hosting = NSHostingController(rootView: SettingsView().environmentObject(model))
             hosting.sizingOptions = [.preferredContentSize]
-            let window = NSWindow(contentViewController: hosting)
+            let window = SettingsWindow(contentViewController: hosting)
             window.title = "Barista Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
             self.window = window
         }
-        NSApp.activate(ignoringOtherApps: true)
+        Self.activateApp()
         window?.makeKeyAndOrderFront(nil)
+        window?.orderFrontRegardless()
+    }
+
+    /// On macOS 14 and later the old call is only a request; the new one is
+    /// honoured after a click in Barista (the gear button, the menu bar item).
+    static func activateApp() {
+        if #available(macOS 14, *) {
+            NSApp.activate()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+}
+
+/// The settings window closes with ⌘W even though Barista has no visible
+/// menu bar to carry the shortcut.
+final class SettingsWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers == "w" {
+            performClose(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 }

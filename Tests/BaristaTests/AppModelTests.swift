@@ -589,3 +589,19 @@ private final class SilentNotifier: AgentNotifying {
     func agentFinished(_ session: AgentSession) {}
     func requestPermission() {}
 }
+
+@MainActor
+final class SettingsWindowTests: XCTestCase {
+    func testCommandWClosesTheSettingsWindow() {
+        let window = SettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.orderFront(nil)
+        XCTAssertTrue(window.isVisible)
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                     windowNumber: window.windowNumber, context: nil, characters: "w",
+                                     charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)!
+        XCTAssertTrue(window.performKeyEquivalent(with: event))
+        XCTAssertFalse(window.isVisible)
+    }
+}
