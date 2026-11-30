@@ -26,6 +26,7 @@ final class SessionScanner: SessionScanning {
     private let scanner = ProcessScanner()
     private let detector = TurnDetector()
     private let shellJobs = ShellJobTracker()
+    private let codexTranscripts = CodexTranscripts()
 
     /// argv and CLAUDE_CONFIG_DIR never change for a running process, so they
     /// are read once per (pid, start time).
@@ -98,6 +99,11 @@ final class SessionScanner: SessionScanning {
                                     processes: processes, now: now)
 
         let working = detector.update(processes: processes, now: now) { proc in
+            if AgentPresets.preset(for: proc)?.id == "codex" {
+                // Matched by folder, so only when no other agent shares it.
+                guard isAgentProcess(proc), (cwdCounts[proc.cwd] ?? 0) == 1 else { return nil }
+                return self.codexTranscripts.lastWrite(cwd: proc.cwd, now: now)
+            }
             guard let probe = probes[proc.pid] else { return nil }
             let info = claudeSessions[proc.pid]
             // Claude's own record of its project path beats the kernel cwd,
