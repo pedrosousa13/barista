@@ -30,16 +30,24 @@ struct SettingsView: View {
             }
 
             Section {
-                ForEach(model.rules) { rule in
-                    Toggle(isOn: Binding(get: { rule.enabled }, set: { model.setRule(id: rule.id, enabled: $0) })) {
-                        Text(rule.displayName)
-                        Text(agentNote(rule))
-                    }
+                ForEach(model.rules.filter { $0.kind == .whileAgentWorking }) { rule in
+                    ruleToggle(rule)
                 }
             } header: {
                 Text("Agents")
             } footer: {
                 Text("Barista keeps the Mac awake while a switched-on agent is working.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                ForEach(model.rules.filter { $0.kind == .whileProcessRuns }) { rule in
+                    ruleToggle(rule)
+                }
+            } header: {
+                Text("Batch jobs")
+            } footer: {
+                Text("Long-running tools. Barista keeps the Mac awake until they exit.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -81,6 +89,13 @@ struct SettingsView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    private func ruleToggle(_ rule: Rule) -> some View {
+        Toggle(isOn: Binding(get: { rule.enabled }, set: { model.setRule(id: rule.id, enabled: $0) })) {
+            Text(rule.displayName)
+            Text(agentNote(rule))
+        }
+    }
+
     private func agentNote(_ rule: Rule) -> String {
         switch rule.kind {
         case .whileAgentWorking:
@@ -88,7 +103,7 @@ struct SettingsView: View {
             if running > 0 { return "\(running) session\(running == 1 ? "" : "s") running" }
             return model.installedAgentRuleIDs.contains(rule.id) ? "Installed" : "Not found on this Mac"
         case .whileProcessRuns:
-            return "Holds while \(rule.pattern) runs"
+            return model.runningBatchRuleIDs.contains(rule.id) ? "Running now" : "Not running"
         }
     }
 
