@@ -42,4 +42,12 @@ final class CodexTranscriptsTests: XCTestCase {
         try write(daysAgo: 0, name: "rollout-q.jsonl", cwd: #"/p/my \"app\""#, modified: now)
         XCTAssertEqual(CodexTranscripts(root: root).lastWrite(cwd: #"/p/my "app""#, now: now), now)
     }
+
+    func testRecentWritesAcrossFoldersNewestFirst() throws {
+        try write(daysAgo: 0, name: "rollout-a.jsonl", cwd: "/p/one", modified: now.addingTimeInterval(-30))
+        try write(daysAgo: 0, name: "rollout-b.jsonl", cwd: "/p/two", modified: now.addingTimeInterval(-5))
+        try write(daysAgo: 1, name: "rollout-c.jsonl", cwd: "/p/old", modified: now.addingTimeInterval(-900))
+        let writes = CodexTranscripts(root: root).recentWrites(since: now.addingTimeInterval(-150), now: now)
+        XCTAssertEqual(writes.map(\.cwd), ["/p/two", "/p/one"])
+    }
 }

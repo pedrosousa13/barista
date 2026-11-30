@@ -40,6 +40,23 @@ public final class CodexTranscripts {
         return newest
     }
 
+    /// Every session transcript written at or after `since`, with its folder,
+    /// newest first. Used for the Codex app server, which hosts many threads
+    /// in one process and cannot be matched by its own folder.
+    public func recentWrites(since: Date, now: Date = Date()) -> [(cwd: String, modified: Date)] {
+        var writes: [(cwd: String, modified: Date)] = []
+        for dir in dayFolders(now: now) {
+            guard let names = try? fileManager.contentsOfDirectory(atPath: dir) else { continue }
+            for name in names where name.hasSuffix(".jsonl") {
+                let path = dir + "/" + name
+                guard let modified = (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
+                      modified >= since, let cwd = folder(of: path) else { continue }
+                writes.append((cwd, modified))
+            }
+        }
+        return writes.sorted { $0.modified > $1.modified }
+    }
+
     private func dayFolders(now: Date) -> [String] {
         let calendar = Calendar.current
         return (0..<days).compactMap { offset in

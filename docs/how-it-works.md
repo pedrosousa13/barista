@@ -26,5 +26,5 @@ Known gaps, stated here so you do not find them the hard way:
 - Notifications follow the working-to-waiting estimate, so a long quiet tool call can send an early "waiting for you".
 - Session names and the busy or idle status come from `sessions/<pid>.json`, a file Claude Code writes for itself, not a documented interface. If it changes, Barista falls back to folder names and the CPU and transcript signals. A Claude Code process stuck in busy keeps reading as working.
 - A background command Claude Code starts, such as a dev server or a watcher, keeps that session working while it uses at least 5 CPU-seconds every 10 minutes, up to 3 hours, even when Claude itself is idle. A busy idle server can still hold for the full 3 hours; a quiet job, such as one that sleeps between checks, can stop counting after 10 minutes. Other agents' shell commands are not tracked this way yet.
-- A Codex app server hosts many threads in one process, so it shows as one session named after its folder.
+- A Codex app server (the one T3 Code runs) hosts every thread in one process. Barista shows it only while one of its threads writes a transcript, named after that thread's folder, or "N Codex threads" when several are active. Its threads waiting for you are not listed, and its helper processes (codex-code-mode-host, codex-exec-server) never count.
 - Apple Silicon only, macOS 13+.

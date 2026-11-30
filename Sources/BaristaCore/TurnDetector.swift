@@ -48,7 +48,7 @@ public final class TurnDetector {
 
     private var samples: [pid_t: Sample] = [:]
     private var lastScanAt: Date?
-    private let config: Config
+    public let config: Config
 
     public init(config: Config = Config()) {
         self.config = config

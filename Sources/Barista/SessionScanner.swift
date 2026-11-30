@@ -54,6 +54,7 @@ final class SessionScanner: SessionScanning {
         var probes: [pid_t: SessionActivityProbe] = [:]
         var accounts: [pid_t: String] = [:]
         var liveCommandLines: [pid_t: CommandLine] = [:]
+        var appServers: Set<pid_t> = []
         for index in processes.indices where isAgentProcess(processes[index]) {
             let process = processes[index]
             let commandLine = commandLines[process.pid].flatMap { $0.startTime == process.startTime ? $0 : nil }
@@ -77,10 +78,13 @@ final class SessionScanner: SessionScanning {
                 if let id = info?.sessionID ?? Self.claudeSessionID(args) { sessionIDs[process.pid] = id }
                 if let configDir = commandLine.configDir { accounts[process.pid] = Self.accountLabel(configDir: configDir) }
             case "codex":
-                if Self.isCodexHelper(args) {
+                // The daemon and Codex's sibling tools (codex-code-mode-host,
+                // codex-exec-server) are not sessions.
+                if Self.isCodexHelper(args) || Self.isCodexTool(process.name) {
                     processes[index].isAgentHelper = true
                     continue
                 }
+                if args.contains("app-server") { appServers.insert(process.pid) }
             default:
                 break
             }
@@ -99,7 +103,22 @@ final class SessionScanner: SessionScanning {
         let jobs = shellJobs.update(agents: processes.filter { probes[$0.pid] != nil },
                                     processes: processes, now: now)
 
+        // A Codex app server (as T3 Code runs it) hosts every thread in one
+        // process from the home folder. It counts only while one of its
+        // threads writes a transcript that no Codex CLI in that folder owns,
+        // and takes that thread's folder.
+        var appServerThreads: [(cwd: String, modified: Date)] = []
+        if !appServers.isEmpty {
+            let cliFolders = Set(processes.filter {
+                isAgentProcess($0) && !appServers.contains($0.pid) && AgentPresets.preset(for: $0)?.id == "codex"
+            }.map(\.cwd))
+            appServerThreads = codexTranscripts
+                .recentWrites(since: now.addingTimeInterval(-detector.config.fileActiveWindow), now: now)
+                .filter { !cliFolders.contains($0.cwd) }
+        }
+
         let working = detector.update(processes: processes, now: now) { proc in
+            if appServers.contains(proc.pid) { return appServerThreads.first?.modified }
             if AgentPresets.preset(for: proc)?.id == "codex" {
                 // Matched by folder, so only when no other agent shares it.
                 guard isAgentProcess(proc), (cwdCounts[proc.cwd] ?? 0) == 1 else { return nil }
@@ -120,12 +139,21 @@ final class SessionScanner: SessionScanning {
                                                now: now)
         }
 
+        for index in processes.indices where appServers.contains(processes[index].pid) {
+            if let thread = appServerThreads.first {
+                processes[index].cwd = thread.cwd
+            } else {
+                processes[index].isAgentHelper = true   // no active thread: nothing to show
+            }
+        }
+
         var details: [pid_t: Details] = [:]
         let byPID = Dictionary(processes.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
         for process in processes where isAgentProcess(process) {
             let info = claudeSessions[process.pid]
             let hostPath = Self.hostAppPath(of: process, in: byPID)
-            let detail = Details(title: info?.name,
+            let threadCount = appServers.contains(process.pid) ? Set(appServerThreads.map(\.cwd)).count : 0
+            let detail = Details(title: info?.name ?? (threadCount > 1 ? "\(threadCount) Codex threads" : nil),
                                  host: hostPath.map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension } ?? info?.hostName,
                                  hostBundlePath: hostPath,
                                  account: accounts[process.pid],
@@ -221,6 +249,14 @@ final class SessionScanner: SessionScanning {
 
     /// The Codex app server's supervisor ("codex app-server daemon ...") sits
     /// beside the real server process and never does work itself.
+    /// Codex ships helper binaries next to `codex` that run under their own
+    /// name. npm installs name the CLI itself `codex-<arch>-apple-darwin`,
+    /// which is a session.
+    static func isCodexTool(_ name: String) -> Bool {
+        let name = name.lowercased()
+        return name.hasPrefix("codex-") && (name.hasSuffix("-host") || name.hasSuffix("-server"))
+    }
+
     static func isCodexHelper(_ args: [String]) -> Bool {
         guard let index = args.firstIndex(of: "app-server") else { return false }
         return args.dropFirst(index + 1).first == "daemon"

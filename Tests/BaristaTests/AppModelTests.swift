@@ -276,6 +276,13 @@ final class SessionScannerHelperTests: XCTestCase {
         XCTAssertNil(SessionScanner.claudeSessionID(["claude"]))
     }
 
+    func testRecognizesCodexTools() {
+        XCTAssertTrue(SessionScanner.isCodexTool("codex-code-mode-host"))
+        XCTAssertTrue(SessionScanner.isCodexTool("codex-exec-server"))
+        XCTAssertFalse(SessionScanner.isCodexTool("codex"))
+        XCTAssertFalse(SessionScanner.isCodexTool("codex-aarch64-apple-darwin"))
+    }
+
     func testRecognizesCodexSupervisor() {
         XCTAssertTrue(SessionScanner.isCodexHelper(["/x/codex", "app-server", "daemon", "pid-update-loop"]))
         XCTAssertFalse(SessionScanner.isCodexHelper(["/x/codex", "app-server", "--listen", "unix://"]))
