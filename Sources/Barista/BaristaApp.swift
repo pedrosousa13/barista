@@ -26,14 +26,22 @@ struct BaristaApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
 
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
-            guard let command = URLCommand(url) else {
-                NSLog("Barista: ignored link \(url.absoluteString)")
-                continue
-            }
-            model.perform(command)
+    /// SwiftUI's lifecycle does not pass URLs to `application(_:open:)` for
+    /// an app with no window scene, so take the Apple Event directly.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(
+            self, andSelector: #selector(handleURL(_:reply:)),
+            forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+
+    @objc private func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let string = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
+              let url = URL(string: string) else { return }
+        guard let command = URLCommand(url) else {
+            NSLog("Barista: ignored link \(string)")
+            return
         }
+        model.perform(command)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
