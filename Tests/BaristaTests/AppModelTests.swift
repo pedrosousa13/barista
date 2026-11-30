@@ -504,8 +504,8 @@ private final class InstantScanner: SessionScanning {
 private final class RecordingNotifier: AgentNotifying {
     var finished: [pid_t] = []
     func agentFinished(_ session: AgentSession) { finished.append(session.pid) }
-    func requestPermission() {}
-    func sendTest() {}
+    func requestPermission(_ allowed: @escaping (Bool) -> Void) {}
+    func sendTest(_ allowed: @escaping (Bool) -> Void) {}
 }
 
 private final class NullController: PowerControlling {
@@ -595,8 +595,8 @@ private final class SilentController: PowerControlling {
 }
 private final class SilentNotifier: AgentNotifying {
     func agentFinished(_ session: AgentSession) {}
-    func requestPermission() {}
-    func sendTest() {}
+    func requestPermission(_ allowed: @escaping (Bool) -> Void) {}
+    func sendTest(_ allowed: @escaping (Bool) -> Void) {}
 }
 
 @MainActor

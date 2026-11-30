@@ -4,8 +4,9 @@ import BaristaCore
 
 protocol AgentNotifying {
     func agentFinished(_ session: AgentSession)
-    func requestPermission()
-    func sendTest()
+    /// Asks macOS for permission; `allowed` reports the answer on the main queue.
+    func requestPermission(_ allowed: @escaping (Bool) -> Void)
+    func sendTest(_ allowed: @escaping (Bool) -> Void)
 }
 
 /// Posts "waiting for you" notifications through Notification Center.
@@ -21,18 +22,20 @@ final class SystemNotifier: NSObject, AgentNotifying, UNUserNotificationCenterDe
     /// `swift run` have none and would crash on first use.
     private var available: Bool { Bundle.main.bundleIdentifier != nil && Bundle.main.bundleURL.pathExtension == "app" }
 
-    func requestPermission() {
+    func requestPermission(_ allowed: @escaping (Bool) -> Void) {
         guard available else { return }
-        center.requestAuthorization(options: [.alert, .sound]) { _, error in
+        center.requestAuthorization(options: [.alert, .sound]) { granted, error in
             if let error { NSLog("Barista: notification permission failed: \(error)") }
+            DispatchQueue.main.async { allowed(granted) }
         }
     }
 
     /// A sample, so people can see notifications reach them.
-    func sendTest() {
+    func sendTest(_ allowed: @escaping (Bool) -> Void) {
         guard available else { return }
         center.requestAuthorization(options: [.alert, .sound]) { [weak self] granted, error in
             if let error { NSLog("Barista: notification permission failed: \(error)") }
+            DispatchQueue.main.async { allowed(granted) }
             guard granted, let self else { return }
             let content = UNMutableNotificationContent()
             content.title = "Claude Code is waiting for you"

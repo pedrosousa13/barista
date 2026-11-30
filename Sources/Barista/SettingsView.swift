@@ -16,7 +16,22 @@ struct SettingsView: View {
                     Text("Notify when an agent finishes")
                     Text("After an agent works for at least a minute and starts waiting for you.")
                 }
+                if model.notificationsBlocked {
+                    HStack(alignment: .firstTextBaseline) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Text("macOS isn't allowing Barista's notifications. Turn them on in System Settings › Notifications. A managed work Mac can block them.")
+                            .font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 HStack {
+                    if model.notificationsBlocked {
+                        Button("Open Notification Settings") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    }
                     Spacer()
                     Button("Send test notification") { model.sendTestNotification() }
                 }

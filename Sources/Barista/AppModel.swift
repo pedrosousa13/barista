@@ -34,6 +34,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var pausedUntil: Date?      // nil while paused = until you resume
     @Published private(set) var holdFailed = false      // the OS refused an assertion we wanted
     @Published private(set) var notifiesOnFinish: Bool
+    /// macOS refused notification permission (switched off in System
+    /// Settings, or blocked by the Mac's management profile).
+    @Published private(set) var notificationsBlocked = false
     @Published private(set) var glyphStyle: GlyphStyle
     @Published private(set) var battery: BatteryReading?
     private var lowBattery = LowBatteryLatch()
@@ -96,7 +99,7 @@ final class AppModel: ObservableObject {
             return rule
         }
         guard startsAutomatically else { return }
-        if notifiesOnFinish && !DemoMode.enabled { notifier.requestPermission() }
+        if notifiesOnFinish && !DemoMode.enabled { notifier.requestPermission(noteAuthorization) }
         scansAutomatically = true
         tick()
         scheduleTimer()
@@ -171,13 +174,17 @@ final class AppModel: ObservableObject {
     }
 
     func sendTestNotification() {
-        notifier.sendTest()
+        notifier.sendTest(noteAuthorization)
+    }
+
+    private func noteAuthorization(_ allowed: Bool) {
+        if notificationsBlocked == allowed { notificationsBlocked = !allowed }
     }
 
     func setNotifiesOnFinish(_ on: Bool) {
         notifiesOnFinish = on
         defaults.set(on, forKey: Self.notifyKey)
-        if on { notifier.requestPermission() }
+        if on { notifier.requestPermission(noteAuthorization) } else { notificationsBlocked = false }
     }
 
     func setRule(id: String, enabled: Bool) {
