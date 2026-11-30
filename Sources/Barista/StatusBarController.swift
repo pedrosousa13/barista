@@ -28,6 +28,11 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         super.init()
         panel.delegate = self
 
+        // A fixed name, so macOS and menu bar managers (Bartender, Ice, Thaw)
+        // remember where the person put the item across launches and updates.
+        statusItem.autosaveName = "Barista"
+        statusItem.behavior = []
+
         if let button = statusItem.button {
             button.target = self
             button.action = #selector(togglePanel)
