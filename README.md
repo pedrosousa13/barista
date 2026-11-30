@@ -10,7 +10,7 @@ It needs no password, no root, and no hooks in your agents. It reads the process
 
 ## What you get
 
-- A menu bar cup with the number of agents working right now.
+- A menu bar icon with the number of agents working right now. Pick Demitasse, Classic cup, Milk jug, Takeaway or From above.
 - Each session by name, marked working or waiting for you. Click one to bring its app forward.
 - A notification when an agent that worked for a minute or more stops and waits for you.
 - Manual holds for 30 minutes up to 8 hours, or until you turn them off. A checkbox keeps the screen on too.
@@ -63,7 +63,7 @@ The engine is in `Sources/BaristaCore` and has unit tests, including one that cr
 
 ## Credits
 
-Barista started as a fork of [Crema](https://github.com/karanb192/crema) by Karan Bansal. The power engine and turn detection come from Crema. So does the app icon, until Barista has its own.
+Barista started as a fork of [Crema](https://github.com/karanb192/crema) by Karan Bansal. The power engine and turn detection come from Crema.
 
 ## License
 

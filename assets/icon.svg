@@ -1,28 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- Barista app icon, V1 "espresso night". Master for Resources/AppIcon.icns;
-       regenerate with scripts/make-icon.sh. Artwork sits in the standard
-       824px Apple margin with its own squircle and shadow. -->
+  <!-- Barista app icon: the Demitasse. Master for Resources/AppIcon.icns;
+       regenerate with scripts/make-icon.sh. The cup, handle and saucer use
+       the menu bar glyph's own path data (Sources/Barista/MenuBarGlyph.swift)
+       on its 18 pt grid, scaled 40x; the saucer sits closer and curves here. Artwork sits in the standard 824 px
+       Apple margin with its own squircle and shadow. -->
   <defs>
-    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
-      <stop offset="0%" stop-color="#B4632F" stop-opacity=".55"/>
-      <stop offset="100%" stop-color="#B4632F" stop-opacity="0"/>
+    <radialGradient id="glow" cx="50%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#3A2A1E"/>
+      <stop offset="100%" stop-color="#121010"/>
     </radialGradient>
+    <linearGradient id="porcelain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FBF8F3"/>
+      <stop offset="100%" stop-color="#E9E2D8"/>
+    </linearGradient>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
       <feDropShadow dx="0" dy="14" stdDeviation="28" flood-color="#000000" flood-opacity="0.35"/>
     </filter>
     <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
   </defs>
   <g filter="url(#shadow)">
-    <rect x="100" y="100" width="824" height="824" rx="186" fill="#17110C"/>
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="#121010"/>
   </g>
   <g clip-path="url(#sq)">
     <rect x="100" y="100" width="824" height="824" fill="url(#glow)"/>
-    <g transform="translate(100,100) scale(0.8046875)">
-      <path d="M290 420 h380 a24 24 0 0 1 24 26 l-30 300 a72 72 0 0 1 -72 64 h-224 a72 72 0 0 1 -72 -64 l-30 -300 a24 24 0 0 1 24 -26 z" fill="#F4E9DE"/>
-      <path d="M310 446 h340 l-14 130 h-312 z" fill="#B4632F"/>
-      <path d="M714 470 a96 108 0 0 1 0 200 l-10 -62 a44 46 0 0 0 0 -80 z" fill="#F4E9DE"/>
-      <path d="M430 330 c-26 -40 18 -62 -6 -104" stroke="#E3A574" stroke-width="40" stroke-linecap="round" fill="none"/>
-      <path d="M550 336 c-26 -44 20 -70 -8 -118" stroke="#E3A574" stroke-width="40" stroke-linecap="round" fill="none" opacity=".75"/>
+    <g transform="translate(144 156) scale(40)">
+      <path d="M6.7 5 C6.1 4.2 7.3 3.6 6.7 2.6" fill="none" stroke="#D9A35B" stroke-width="0.7" stroke-linecap="round" opacity="0.8"/>
+      <path d="M9.3 5 C8.7 4.2 9.9 3.6 9.3 2.6" fill="none" stroke="#D9A35B" stroke-width="0.7" stroke-linecap="round" opacity="0.55"/>
+      <path d="M12.3 7.6 H13.2 C14.6 7.6 15.4 8.4 15.4 9.6 C15.4 10.8 14.4 11.6 13 11.6 H12" fill="none" stroke="#EFE9E0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M3.6 6.4 H12.4 V8.6 C12.4 11.6 10.6 13.4 8 13.4 C5.4 13.4 3.6 11.6 3.6 8.6 Z" fill="url(#porcelain)"/>
+      <path d="M3.6 6.4 H12.4 V7.4 H3.6 Z" fill="#D9A35B"/>
+      <path d="M2.8 14.3 C6 15.5 12 15.5 15.2 14.3" fill="none" stroke="#EFE9E0" stroke-width="1.3" stroke-linecap="round"/>
     </g>
   </g>
 </svg>
