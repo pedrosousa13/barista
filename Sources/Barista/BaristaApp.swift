@@ -4,9 +4,9 @@ import AppKit
 @main
 struct BaristaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var model = AppModel()
 
     var body: some Scene {
+        let model = delegate.model
         MenuBarExtra {
             PopoverView()
                 .environmentObject(model)
@@ -21,7 +21,21 @@ struct BaristaApp: App {
 }
 
 /// Background-only agent: no Dock icon, no windows, just the menu bar item.
+/// Owns the model so `barista://` links reach it.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard let command = URLCommand(url) else {
+                NSLog("Barista: ignored link \(url.absoluteString)")
+                continue
+            }
+            model.perform(command)
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         if let path = DemoMode.screenshotPath {

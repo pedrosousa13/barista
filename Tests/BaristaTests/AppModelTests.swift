@@ -501,3 +501,27 @@ private final class NullController: PowerControlling {
         return true
     }
 }
+
+final class URLCommandTests: XCTestCase {
+    private func parse(_ string: String) -> URLCommand? { URLCommand(URL(string: string)!) }
+
+    func testParsesCommands() {
+        XCTAssertEqual(parse("barista://hold?minutes=60"), .hold(minutes: 60))
+        XCTAssertEqual(parse("barista://hold"), .hold(minutes: nil))
+        XCTAssertEqual(parse("barista:hold"), .hold(minutes: nil))
+        XCTAssertEqual(parse("BARISTA://Release"), .release)
+        XCTAssertEqual(parse("barista://pause?minutes=30"), .pause(minutes: 30))
+        XCTAssertEqual(parse("barista://pause"), .pause(minutes: nil))
+        XCTAssertEqual(parse("barista://resume"), .resume)
+        XCTAssertEqual(parse("barista://screen?on=1"), .screen(on: true))
+        XCTAssertEqual(parse("barista://screen?on=off"), .screen(on: false))
+    }
+
+    func testRejectsBadInput() {
+        XCTAssertNil(parse("barista://hold?minutes=soon"))
+        XCTAssertNil(parse("barista://hold?minutes=0"))
+        XCTAssertNil(parse("barista://screen"))
+        XCTAssertNil(parse("barista://explode"))
+        XCTAssertNil(parse("crema://hold"))
+    }
+}
