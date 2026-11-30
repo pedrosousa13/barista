@@ -5,6 +5,7 @@ import BaristaCore
 protocol AgentNotifying {
     func agentFinished(_ session: AgentSession)
     func requestPermission()
+    func sendTest()
 }
 
 /// Posts "waiting for you" notifications through Notification Center.
@@ -24,6 +25,20 @@ final class SystemNotifier: NSObject, AgentNotifying, UNUserNotificationCenterDe
         guard available else { return }
         center.requestAuthorization(options: [.alert, .sound]) { _, error in
             if let error { NSLog("Barista: notification permission failed: \(error)") }
+        }
+    }
+
+    /// A sample, so people can see notifications reach them.
+    func sendTest() {
+        guard available else { return }
+        center.requestAuthorization(options: [.alert, .sound]) { [weak self] granted, error in
+            if let error { NSLog("Barista: notification permission failed: \(error)") }
+            guard granted, let self else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Claude Code is waiting for you"
+            content.body = "This is a test from Barista. Real ones name the session and its app."
+            content.sound = .default
+            self.center.add(UNNotificationRequest(identifier: "test.\(UUID().uuidString)", content: content, trigger: nil))
         }
     }
 

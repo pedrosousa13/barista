@@ -435,8 +435,13 @@ final class AppModelPreferenceTests: XCTestCase {
         await model.scanTask?.value
     }
 
+    func testNotificationsAreOffUntilSwitchedOn() {
+        XCTAssertFalse(makeModel().notifiesOnFinish)
+    }
+
     func testNotifiesWhenALongTurnEnds() async {
         let model = makeModel()
+        model.setNotifiesOnFinish(true)
         await scan(model, working: true, after: 0)
         await scan(model, working: true, after: 90)
         await scan(model, working: false, after: 5)
@@ -447,6 +452,7 @@ final class AppModelPreferenceTests: XCTestCase {
 
     func testQuietForShortTurnsExitsAndWhenOff() async {
         let model = makeModel()
+        model.setNotifiesOnFinish(true)
         await scan(model, working: true, after: 0)
         await scan(model, working: false, after: 20)
         await scan(model, working: true, after: 5)
@@ -499,6 +505,7 @@ private final class RecordingNotifier: AgentNotifying {
     var finished: [pid_t] = []
     func agentFinished(_ session: AgentSession) { finished.append(session.pid) }
     func requestPermission() {}
+    func sendTest() {}
 }
 
 private final class NullController: PowerControlling {
@@ -524,6 +531,7 @@ final class URLCommandTests: XCTestCase {
         XCTAssertEqual(parse("barista://screen?on=off"), .screen(on: false))
         XCTAssertEqual(parse("barista://settings"), .settings)
         XCTAssertEqual(parse("barista://open"), .open)
+        XCTAssertEqual(parse("barista://test-notification"), .testNotification)
     }
 
     func testRejectsBadInput() {
@@ -588,6 +596,7 @@ private final class SilentController: PowerControlling {
 private final class SilentNotifier: AgentNotifying {
     func agentFinished(_ session: AgentSession) {}
     func requestPermission() {}
+    func sendTest() {}
 }
 
 @MainActor

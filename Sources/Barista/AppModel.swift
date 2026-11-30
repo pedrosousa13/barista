@@ -84,7 +84,7 @@ final class AppModel: ObservableObject {
         self.controller = controller
         self.notifier = notifier
         self.defaults = defaults
-        self.notifiesOnFinish = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
+        self.notifiesOnFinish = defaults.object(forKey: Self.notifyKey) as? Bool ?? false   // opt in: asks macOS for permission
         self.glyphStyle = defaults.string(forKey: Self.glyphKey).flatMap(GlyphStyle.init(rawValue:)) ?? .standard
         self.now = now
         self.readBattery = readBattery
@@ -168,6 +168,10 @@ final class AppModel: ObservableObject {
     func setGlyphStyle(_ style: GlyphStyle) {
         glyphStyle = style
         defaults.set(style.rawValue, forKey: Self.glyphKey)
+    }
+
+    func sendTestNotification() {
+        notifier.sendTest()
     }
 
     func setNotifiesOnFinish(_ on: Bool) {

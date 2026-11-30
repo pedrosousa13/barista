@@ -10,6 +10,7 @@ import Foundation
 ///     open -g "barista://screen?on=1"       # keep the screen on too (on=0 to stop)
 ///     open "barista://settings"             # open the settings window
 ///     open "barista://open"                 # open the popover
+///     open -g "barista://test-notification" # send a sample notification
 enum URLCommand: Equatable {
     case hold(minutes: Int?)
     case release
@@ -18,6 +19,7 @@ enum URLCommand: Equatable {
     case screen(on: Bool)
     case settings
     case open
+    case testNotification
 
     init?(_ url: URL) {
         guard url.scheme?.lowercased() == "barista",
@@ -37,6 +39,7 @@ enum URLCommand: Equatable {
         case "resume": self = .resume
         case "settings": self = .settings
         case "open": self = .open
+        case "test-notification": self = .testNotification
         case "screen":
             guard let on = value("on") else { return nil }
             self = .screen(on: ["1", "true", "on", "yes"].contains(on.lowercased()))
@@ -55,6 +58,7 @@ extension AppModel {
         case .screen(let on): setScreenOn(on)
         case .settings: NotificationCenter.default.post(name: .baristaOpenSettings, object: nil)
         case .open: NotificationCenter.default.post(name: .baristaOpenPopover, object: nil)
+        case .testNotification: sendTestNotification()
         }
     }
 }

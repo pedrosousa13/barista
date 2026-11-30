@@ -16,6 +16,10 @@ struct SettingsView: View {
                     Text("Notify when an agent finishes")
                     Text("After an agent works for at least a minute and starts waiting for you.")
                 }
+                HStack {
+                    Spacer()
+                    Button("Send test notification") { model.sendTestNotification() }
+                }
             }
 
             Section("Menu bar icon") {
