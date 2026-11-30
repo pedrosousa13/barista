@@ -32,6 +32,9 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         // remember where the person put the item across launches and updates.
         statusItem.autosaveName = "Barista"
         statusItem.behavior = []
+        // macOS remembers a hidden item per name (a menu bar manager or a
+        // ⌘-drag can hide it) and would keep Barista out of sight for good.
+        statusItem.isVisible = true
 
         if let button = statusItem.button {
             button.target = self
