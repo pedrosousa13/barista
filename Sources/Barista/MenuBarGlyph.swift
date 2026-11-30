@@ -70,7 +70,13 @@ enum GlyphRenderer {
         if let cached = cache[key] { return cached }
         let width: CGFloat = state == .paused ? 26 : 18
         let image = NSImage(size: NSSize(width: width, height: 18), flipped: true) { _ in
-            NSColor.black.withAlphaComponent(state == .paused ? 0.5 : 1).set()
+            // Paused dims the whole glyph once, so overlapping strokes do not darken.
+            let context = NSGraphicsContext.current?.cgContext
+            if state == .paused {
+                context?.setAlpha(0.5)
+                context?.beginTransparencyLayer(auxiliaryInfo: nil)
+            }
+            NSColor.black.set()
             let body = SVGPath.bezier(shapes.body)
             if state == .active {
                 if let holes = shapes.holes { body.append(SVGPath.bezier(holes)) }
@@ -82,6 +88,8 @@ enum GlyphRenderer {
             shapes.solids.forEach { SVGPath.bezier($0).fill() }
             shapes.strokes.forEach { stroke(SVGPath.bezier($0)) }
             if state == .paused {
+                context?.endTransparencyLayer()
+                context?.setAlpha(1)
                 NSColor.black.set()
                 for x in [21.0, 24.0] {
                     let bar = NSBezierPath()
