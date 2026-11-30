@@ -4,7 +4,7 @@
 # release artifact URL resolves automatically.
 cask "barista" do
   version "0.3.0"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "cf964a70ea90afa866f14db3d3cd885ace4dcae895092360c3fc2ac9016e2af0"
 
   url "https://github.com/pedrosousa13/barista/releases/download/v#{version}/Barista-#{version}-arm64-mac.zip"
   name "Barista"
