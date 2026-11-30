@@ -1,120 +1,69 @@
 # Barista
 
-**Keep your Mac awake while your AI coding agents work, then release the hold after they go quiet.**
+Keeps your Mac awake while your AI coding agents work. Lets it sleep once they are all waiting on you.
 
-<p align="center"><img src="assets/hero.png" width="520" alt="Barista popover: sessions marked working or waiting per agent, manual keep-awake holds below"></p>
+<p align="center"><img src="assets/hero.png" width="520" alt="Barista popover: agent sessions marked working or waiting, keep-awake controls below"></p>
 
-Barista is a menu bar app for macOS. It is a `caffeinate` you can actually see, and an [Amphetamine](https://apps.apple.com/us/app/amphetamine/id937984704) alternative built for a newer problem: you now run coding agents all day, in a dozen terminals, and "is anything still running" is a question you ask constantly.
+You start Claude Code in one terminal, Codex in another, and walk away. If the Mac sleeps, the agents stall. If you run `caffeinate`, the Mac stays up all night after they finish. Barista watches the agents and holds the Mac awake only while one of them is working. Ten minutes after the last one stops, it lets go.
 
-The old keep-awake tools answer the wrong question. They know whether *you* clicked a toggle. They do not know whether Claude Code is mid-turn in one window while three others sit waiting for your next prompt. Barista does.
+It needs no password, no root, and no hooks in your agents. It reads the process list and the transcript files the agents already write, and makes the same call `caffeinate` makes.
 
-Barista never asks for your password. It installs no sudo rule, no background helper and no agent hooks. It watches processes, reads the session files and transcripts Claude Code already writes, and makes the same keep-awake call `caffeinate` makes. `brew install` is the whole setup.
+## What you get
 
-> How do I keep my Mac awake while Claude Code (or Codex, or Gemini) runs, without leaving it awake all night? That is the question Barista exists to answer.
+- A menu bar cup with the number of agents working right now.
+- Each session by name, marked working or waiting for you. Click one to bring its app forward.
+- A notification when an agent that worked for a minute or more stops and waits for you.
+- Manual holds for 30 minutes up to 8 hours, or until you turn them off. A checkbox keeps the screen on too.
+- Pause for 30 minutes, an hour, 2 hours, or until you resume.
+- A list of other apps holding the Mac awake, like a stray `caffeinate` or an Xcode test run.
+- On battery at 20% or less, Barista drops every hold until you plug in.
+- Open at login.
+- Links for scripts: `open -g "barista://hold?minutes=60"`. Also `hold`, `release`, `pause?minutes=30`, `resume`, and `screen?on=1`.
+- A daily line that says how long it kept the Mac awake and how often it let go.
 
-## What it does
-
-- **Shows its receipts.** A rolling ledger in the popover: how long Barista actually held the Mac awake over the last day, and how many times it let go. A keep-awake app should be able to prove it lets your Mac sleep.
-- **Holds the Mac awake while it detects agent activity.** After every agent reads as waiting, a 10-minute grace window runs out and Barista releases its automatic hold. A manual hold, the screen switch, or a running batch rule can keep it awake longer.
-- **Shows working vs waiting.** The popover lists each detected session by name (the session name Claude Code records, which is the thread title in apps such as T3 Code, else its project folder), the app it runs in, and its estimated activity. The menu bar count is sessions currently marked working.
-- **Hold it yourself too.** All agents finished but you are still reading the diff? Keep the Mac awake for 30 minutes, 1, 2, 3, 4, 6, or 8 hours, or until you turn it off. The screen switch keeps both the Mac and its display awake until you switch it off, even after a timer ends.
-- **Pause.** One click pauses Barista for an hour; the arrow offers 30 minutes, 2 hours, or until you resume. Barista resumes on its own when the time runs out. Timers and the screen switch also take effect during a scan.
-- **Tells you when an agent finishes.** A notification when a session that worked for at least a minute starts waiting for you. Click it, or click the session in the popover, to bring forward the app it runs in (T3 Code, Ghostty, VS Code), or its folder when there is none. Turn it off with "Notify when an agent finishes".
-- **Shows who else holds the Mac awake.** A hand-started `caffeinate`, an Xcode test run, a video call: other apps' sleep holds are listed under "Also keeping the Mac awake". Barista shows them and never changes them. macOS's own daemons are left out.
-- **Lets go on low battery.** On battery at 20% or less, Barista releases every hold, manual ones included, until you plug in.
-- **Opens at login** when you tick "Open at login". Agent switches are saved across restarts; holds (timers, the screen switch, Pause) are not, so a login never starts one.
-- **Takes orders from scripts.** `open -g "barista://hold?minutes=60"` holds for an hour. Also `barista://hold` (until released), `barista://release`, `barista://pause?minutes=30`, `barista://resume`, and `barista://screen?on=1`.
-- **Watches batch jobs too.** The built-in ffmpeg rule holds while the process runs. Adding another process currently requires a source change to [`Rule.defaults()`](Sources/BaristaCore/Rule.swift). There is no custom-rule editor in the app yet.
-- **Shows only the agents you have.** An agent's row appears when its session folder exists (`~/.codex/sessions` for Codex) or one of its sessions runs.
-
-Claude Code ships as a preset that is on by default. Nothing to configure before it is useful.
-
-## Why not just use caffeinate, Amphetamine, KeepingYouAwake, or Adrafinil?
-
-| Tool | What it does | What it misses |
-| --- | --- | --- |
-| [`caffeinate`](https://ss64.com/mac/caffeinate.html) | The built-in CLI. Holds a power assertion until you kill it. | Invisible. You forget which terminal ran it, and you cannot see the rest. |
-| [Amphetamine](https://apps.apple.com/us/app/amphetamine/id937984704) | Rich triggers, including "while an app runs." | Manages only its own assertion. No per-session agent view. |
-| [KeepingYouAwake](https://github.com/newmarcel/KeepingYouAwake) | A clean menu bar toggle over caffeinate. | A toggle, not a monitor. It cannot tell working from waiting. |
-| [Caffeine](https://www.caffeine-app.net/) | The 2006 original. On or off. | Same. |
-| [Adrafinil](https://github.com/kageroumado/adrafinil) | The closest match. Knows when an agent turn starts and ends, and can keep a closed lid awake. | The turn signal comes from hooks it installs into each agent, and the closed-lid mode runs `pmset disablesleep` as root. |
-
-The first four cannot tell an agent working from one waiting for you, which for an all-day agent user is the whole question. Adrafinil can, and it is the pick if you want the lid shut. Barista gets there by watching, with no root and nothing installed into your agents. The cost is that watching is an estimate (see [Limits](#limits)).
-
-## Leave the lid open
-
-On battery, macOS sleeps a MacBook when the lid closes, whatever app-level holds say. Getting past that takes root, which is why Barista does not try. A shut laptop that stays awake also tends to end up in a bag or on a bed with an agent still running and nothing cooling it. Apple asks for [a stable surface with good ventilation](https://support.apple.com/en-us/102336).
-
-An agent run does not need the lid shut. Leave the laptop open on the desk and let the screen sleep. Barista holds only the system awake unless you turn on the screen switch. Clamshell mode (lid closed, external display and power) works as usual.
+Claude Code and Codex CLI get transcript-based detection. Gemini CLI, Copilot CLI and opencode are detected by CPU use. Rows only show for agents installed on your Mac.
 
 ## Install
-
-Via Homebrew:
 
 ```bash
 brew install --cask pedrosousa13/tap/barista
 ```
 
-Builds are Developer ID signed and notarized, so the app opens first try with no
-Gatekeeper hoops. Apple Silicon only.
+Signed and notarized. Apple Silicon, macOS 13 or later.
 
-Or build from source (Xcode 15+ / Swift 5.9+):
+To build it yourself, you need Xcode 15 or later:
 
 ```bash
 git clone https://github.com/pedrosousa13/barista.git
 cd barista
-make run      # builds a release .app and launches it
+make run
 ```
 
-The cup appears in your menu bar. There is no Dock icon and no window; it is a background menu bar app.
+## Compared with other tools
 
-## How it works
+`caffeinate`, [Amphetamine](https://apps.apple.com/us/app/amphetamine/id937984704), [KeepingYouAwake](https://github.com/newmarcel/KeepingYouAwake) and [Caffeine](https://www.caffeine-app.net/) hold the Mac awake when you tell them to. None of them can tell an agent that is working from one that is waiting for you.
 
-- **Power** uses [`IOPMAssertionCreateWithName`](https://developer.apple.com/documentation/iokit/1557134-iopmassertioncreatewithname), the same call `caffeinate` makes. Barista holds one system-sleep assertion and, when the screen switch is on, one display-sleep assertion.
-- **Turn detection** estimates activity from the CPU an agent and the processes it started use, and from recent transcript writes. The agent's own CPU counts from 4% of a core; the processes it started count once they average a fifth of a core over 30 seconds, so brief helpers such as a status line do not. Claude Code gets the most direct signals. A shell command the session started and that is still running (a long tool call, or a job it put in the background and will come back to) counts as working once it is 15 seconds old, while its processes keep using CPU (at least 5 CPU-seconds every 10 minutes), for at most 3 hours. Otherwise Barista uses Claude's own busy or idle status from `sessions/<pid>.json` in its config directory when that file exists, else the write time of that session's transcript, else the newest transcript in its project folder when no other watched agent shares that folder. Codex CLI uses the write time of its rollout transcript under `~/.codex/sessions` from the last 3 days, matched by folder, when no other watched agent shares that folder. Other agents use CPU activity. Both signals can miss long, quiet steps. A short sticky window keeps brief pauses from changing the state repeatedly.
-- **Attribution** names each session from Claude Code's own session record, else a cleaned-up folder name. The app it runs in is the nearest parent process that is a GUI app. Each Claude process is read from its own `CLAUDE_CONFIG_DIR`, so several accounts on one Mac work without setup; a non-default account is labeled (`personal` for `~/.claude-personal`). The row also names the command a running shell job is busiest with (`xcodebuild running`). Claude Code's daemon, its unclaimed background workers and its bundled tools, and the Codex app server's supervisor, are not counted as sessions. A background worker that a session has claimed counts like any other session.
+[Adrafinil](https://github.com/kageroumado/adrafinil) can. It installs hooks into each agent and uses root to keep a closed lid awake. Pick it if you want the lid shut. Barista guesses from the outside instead, so it installs nothing, and it is sometimes wrong.
 
-The engine lives in `BaristaCore` and is covered by unit tests, including an integration test that creates a real assertion and confirms macOS lists it via `pmset -g assertions`. App tests hold a scan open to check that Pause, timers, the screen switch, and rule changes survive its completion. The awake ledger records confirmed system holds, including when macOS refuses a requested hold.
+## Limits
+
+- Working and waiting are estimates. A long tool call that uses little CPU can read as waiting. Use a manual hold for a long unattended job.
+- Closing the lid on battery sleeps the Mac. Leave it open, or use clamshell mode with power and an external display.
+- When nothing is running, Barista checks every 30 seconds, so a new agent can take that long to show up.
+
+The full list, and how detection works, is in [docs/how-it-works.md](docs/how-it-works.md).
+
+## Development
 
 ```bash
 make test
 ```
 
-## Agents supported
-
-Presets ship for the agents below and are enabled by default. Claude Code and Codex CLI use recent transcript writes when their working directory is unambiguous. The others use CPU activity. Custom agent rules added in source also use CPU activity.
-
-| Agent | Process | Preset |
-| --- | --- | --- |
-| [Claude Code](https://github.com/anthropics/claude-code) | `claude` | yes |
-| [Codex CLI](https://github.com/openai/codex) | `codex` | yes |
-| [Gemini CLI](https://github.com/google-gemini/gemini-cli) | `gemini` | yes |
-| [Copilot CLI](https://github.com/github/copilot-cli) | `copilot` | yes |
-| [opencode](https://github.com/sst/opencode) | `opencode` | yes |
-| Anything else | any | custom rule |
-
-## Limits
-
-Known gaps, stated here so you do not find them the hard way:
-
-- Working and waiting are estimates. A long network wait, or a tool call whose processes average under a fifth of a core over 30 seconds, can read as waiting: for Claude Code after about 2.5 minutes without a transcript write, for agents watched by CPU within seconds. A busy background process an agent started, such as a dev server or a watcher, keeps that session working while it uses CPU. Multiple watched agents in one directory use CPU activity only, unless Claude Code reports which session each one is. Use a manual hold when a long unattended job must stay awake.
-- When nothing is watched (no agent or batch process, and nothing holding the Mac awake), Barista checks every 30 seconds instead of every 5, so a newly started agent or batch process can take up to 30 seconds to appear, and a batch process that ends sooner may never be seen. Opening the popover checks at once.
-- Closing the lid on battery sleeps the Mac, by design. Lid open or clamshell mode are the supported shapes. See [Leave the lid open](#leave-the-lid-open).
-- Other apps' holds are listed, not counted: they do not change Barista's own decision, and Barista cannot release them.
-- A Codex session resumed from a transcript older than 3 days falls back to CPU activity.
-- Notifications follow the working-to-waiting estimate, so a long quiet tool call can send an early "waiting for you".
-- Session names and the busy or idle status come from `sessions/<pid>.json`, a file Claude Code writes for itself, not a documented interface. If it changes, Barista falls back to folder names and the CPU and transcript signals. A Claude Code process stuck in busy keeps reading as working.
-- A background command Claude Code starts, such as a dev server or a watcher, keeps that session working while it uses at least 5 CPU-seconds every 10 minutes, up to 3 hours, even when Claude itself is idle. A busy idle server can still hold for the full 3 hours; a quiet job, such as one that sleeps between checks, can stop counting after 10 minutes. Other agents' shell commands are not tracked this way yet.
-- A Codex app server hosts many threads in one process, so it shows as one session named after its folder.
-- Apple Silicon only, macOS 13+.
-
-## Status
-
-Early but solid. The power engine and detection are unit-tested and in daily use; releases are Developer ID signed and notarized. Next up: precise turn signals for Gemini, Copilot and opencode.
+The engine is in `Sources/BaristaCore` and has unit tests, including one that creates a real power assertion and checks that `pmset` lists it.
 
 ## Credits
 
-Barista started as a fork of [Crema](https://github.com/karanb192/crema) by Karan Bansal. The power engine, turn detection and icon come from Crema.
+Barista started as a fork of [Crema](https://github.com/karanb192/crema) by Karan Bansal. The power engine and turn detection come from Crema. So does the app icon, until Barista has its own.
 
 ## License
 

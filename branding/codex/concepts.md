@@ -22,9 +22,9 @@ Barista keeps track of coding sessions the way an order rail keeps track of the 
 
 Peach `#FFD0AD` and lavender `#AA85E9` are the illustration colors. **Type.** Bricolage Grotesque for headings and DM Sans for body copy, both available through Google Fonts.
 
-**Tagline.** “Stay awake while the work brews.” Alternatives are “Your agents work. Barista keeps the Mac awake.” and “Keep the Mac awake. Know when to come back.”
+**Tagline.** "Stay awake while the work brews." Alternatives are "Your agents work. Barista keeps the Mac awake." and "Keep the Mac awake. Know when to come back."
 
-**Voice and tone.** A friendly handoff at a busy counter. Use the café language in the brand and plain status copy in the app, such as “3 agents working” and “Ready for your input.”
+**Voice and tone.** A friendly handoff at a busy counter. Use the café language in the brand and plain status copy in the app, such as "3 agents working" and "Ready for your input."
 
 **Risk.** A ticket can suggest event admission or issue tracking. Show multiple slips on an order rail in the website hero and put the Mac keep-awake promise beside it.
 
@@ -48,9 +48,9 @@ Barista gives you the equivalent of a tap on the counter when a coding agent is 
 
 **Type.** Chivo for headings and Atkinson Hyperlegible Next for body copy, both available through Google Fonts.
 
-**Tagline.** “Know when your agents need you.” Alternatives are “Walk away. Come back when it's ready.” and “A heads-up when an agent stops working.”
+**Tagline.** "Know when your agents need you." Alternatives are "Walk away. Come back when it's ready." and "A heads-up when an agent stops working."
 
-**Voice and tone.** Brief and matter-of-fact, especially in notifications. “Codex is waiting for you” names the session and tells you why it needs attention.
+**Voice and tone.** Brief and matter-of-fact, especially in notifications. "Codex is waiting for you" names the session and tells you why it needs attention.
 
 **Risk.** A bell can make the app look like a notification manager. Ringing ticks can also imply a finished job while the glyph means work is in progress. Keep them static and use the adjacent count to make the working state explicit.
 
@@ -74,9 +74,9 @@ Barista keeps the Mac awake while there is work on the plate, then releases the 
 
 **Type.** Space Grotesk for headings and Inter for body copy, both available through Google Fonts.
 
-**Tagline.** “Awake for the work. Asleep when it goes quiet.” Alternatives are “Keep the Mac awake while agents work.” and “Keep the work going. Let the Mac rest.”
+**Tagline.** "Awake for the work. Asleep when it goes quiet." Alternatives are "Keep the Mac awake while agents work." and "Keep the work going. Let the Mac rest."
 
-**Voice and tone.** A quiet utility that says what the Mac is doing and why. “Holding the Mac awake for 30 minutes” fits the direction.
+**Voice and tone.** A quiet utility that says what the Mac is doing and why. "Holding the Mac awake for 30 minutes" fits the direction.
 
 **Risk.** The rings can suggest a temperature monitor or power switch. The two arcs in Holding also need enough space to stay distinct at 16 px.
 
