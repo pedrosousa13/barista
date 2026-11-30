@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var sessions: [AgentSession] = []
     @Published private(set) var decision = decidePower(PowerInputs())
     @Published private(set) var runningBatchRuleIDs: [String] = []
+    /// Sleep holds other processes own. Shown, never changed.
+    @Published private(set) var otherHolds: [OtherHold] = []
     @Published private(set) var ledger: HoldLedger
     @Published var rules: [Rule] = Rule.defaults()
     /// Agent rules whose tool is on this Mac. Others stay hidden until a
@@ -233,6 +235,7 @@ final class AppModel: ObservableObject {
         noticeFinishedSessions(newSessions, now: now)
         // Publish only real changes, so an unchanged scan does not redraw the popover.
         if newSessions != sessions { sessions = newSessions }
+        if latestScan.otherHolds != otherHolds { otherHolds = latestScan.otherHolds }
         if result.runningBatchRuleIDs != runningBatchRuleIDs { runningBatchRuleIDs = result.runningBatchRuleIDs }
         if result.workingSessionCount > 0 { lastAgentWorkingAt = now }
         let graceActive = result.agentHolds.isEmpty && lastAgentWorkingAt.map {

@@ -21,6 +21,11 @@ struct PopoverView: View {
                 rulesAndSessions
             }
 
+            if !model.otherHolds.isEmpty {
+                Divider()
+                otherHoldsSection
+            }
+
             Divider()
             footer
         }
@@ -116,6 +121,37 @@ struct PopoverView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Holds Barista does not own, so "why is my Mac still awake" has an
+    /// answer even when Barista is paused.
+    private var otherHoldsSection: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Also keeping the Mac awake")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+            ForEach(model.otherHolds.prefix(4)) { hold in
+                HStack(spacing: 4) {
+                    Text(hold.process)
+                        .font(.system(size: 11.5, weight: .medium))
+                    Text([hold.onBehalfOf.map { "for \($0)" }, hold.name, hold.keepsDisplayOn ? "screen on" : nil]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 0)
+                }
+                .help("pid \(hold.pid): \(hold.name)")
+            }
+            if model.otherHolds.count > 4 {
+                Text("+ \(model.otherHolds.count - 4) more")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 
     private func moreRow(hidden: Int, hiddenWorking: Int) -> some View {
