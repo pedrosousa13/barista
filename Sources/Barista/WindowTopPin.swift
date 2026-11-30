@@ -22,23 +22,31 @@ struct WindowTopPin: NSViewRepresentable {
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
             guard let window else { return }
-            top = window.frame.maxY
+            top = min(window.frame.maxY, Self.menuBarBottom(of: window))
             let center = NotificationCenter.default
-            // The system positions the window under the menu bar on each open;
-            // that is a move, so it sets the top to hold.
-            observers.append(center.addObserver(forName: NSWindow.didMoveNotification, object: window, queue: .main) { [weak self] _ in
-                self?.top = self?.window?.frame.maxY
+            // The system places the window under the menu bar each time it
+            // opens, then makes it key: that placement is the top to hold.
+            // Moves are not tracked, because when content grows macOS pushes
+            // the window against the screen edge, and that is not a place to keep.
+            observers.append(center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
+                guard let self, let window = self.window else { return }
+                self.top = min(window.frame.maxY, Self.menuBarBottom(of: window))
             })
             observers.append(center.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak self] _ in
                 self?.keepTop()
             })
         }
 
+        private static func menuBarBottom(of window: NSWindow) -> CGFloat {
+            window.screen?.visibleFrame.maxY ?? .greatestFiniteMagnitude
+        }
+
         private func keepTop() {
-            guard let window, window.isVisible, let top else { return }
+            guard let window, window.isVisible else { return }
+            let target = min(top ?? Self.menuBarBottom(of: window), Self.menuBarBottom(of: window))
             let frame = window.frame
-            guard abs(frame.maxY - top) > 0.5 else { return }
-            window.setFrameOrigin(NSPoint(x: frame.minX, y: top - frame.height))
+            guard abs(frame.maxY - target) > 0.5 else { return }
+            window.setFrameOrigin(NSPoint(x: frame.minX, y: target - frame.height))
         }
     }
 }

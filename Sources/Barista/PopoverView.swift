@@ -8,6 +8,8 @@ struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.openWindow) private var openWindow
     @State private var hoveredSession: pid_t?
+    /// Agents whose full session list is shown, past the first five.
+    @State private var expandedRules: Set<String> = []
 
     private let accent = Color(red: 0.706, green: 0.388, blue: 0.184) // #B4632F
 
@@ -120,11 +122,13 @@ struct PopoverView: View {
             ForEach(visibleRules) { rule in
                 ruleRow(rule)
                 let ruleSessions = model.sessions.filter { $0.ruleID == rule.id }
-                ForEach(ruleSessions.prefix(maxSessionsShown)) { session in
+                let expanded = expandedRules.contains(rule.id)
+                ForEach(expanded ? Array(ruleSessions) : Array(ruleSessions.prefix(maxSessionsShown))) { session in
                     sessionRow(session)
                 }
                 if ruleSessions.count > maxSessionsShown {
-                    moreRow(hidden: ruleSessions.count - maxSessionsShown,
+                    moreRow(ruleID: rule.id, expanded: expanded,
+                            hidden: ruleSessions.count - maxSessionsShown,
                             hiddenWorking: ruleSessions.dropFirst(maxSessionsShown).filter(\.isWorking).count)
                 }
             }
@@ -166,18 +170,29 @@ struct PopoverView: View {
         .padding(.vertical, 10)
     }
 
-    private func moreRow(hidden: Int, hiddenWorking: Int) -> some View {
-        HStack {
-            Text(hiddenWorking > 0
-                 ? "+ \(hidden) more (\(hiddenWorking) working)"
-                 : "+ \(hidden) more")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            Spacer()
+    /// "+ 3 more (1 working)" shows the rest of an agent's sessions;
+    /// "Show fewer" folds them back.
+    private func moreRow(ruleID: String, expanded: Bool, hidden: Int, hiddenWorking: Int) -> some View {
+        Button {
+            if expanded { expandedRules.remove(ruleID) } else { expandedRules.insert(ruleID) }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .frame(width: 7)
+                Text(expanded ? "Show fewer"
+                     : hiddenWorking > 0 ? "\(hidden) more (\(hiddenWorking) working)" : "\(hidden) more")
+                    .font(.system(size: 11.5))
+                Spacer()
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 26)
+            .contentShape(Rectangle())
         }
-        .padding(.leading, 34)
-        .padding(.trailing, 14)
-        .padding(.vertical, 3)
+        .buttonStyle(.plain)
+        .focusable(false)
+        .padding(.horizontal, 8)
     }
 
     private func ruleRow(_ rule: Rule) -> some View {
