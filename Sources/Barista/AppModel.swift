@@ -32,6 +32,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var pausedUntil: Date?      // nil while paused = until you resume
     @Published private(set) var holdFailed = false      // the OS refused an assertion we wanted
     @Published private(set) var notifiesOnFinish: Bool
+    @Published private(set) var battery: BatteryReading?
+    private var lowBattery = LowBatteryLatch()
+    private let readBattery: () -> BatteryReading?
 
     // Only one detached scan can access the detector at a time.
     nonisolated(unsafe) private let scanEngine: SessionScanning
@@ -72,6 +75,7 @@ final class AppModel: ObservableObject {
          notifier: AgentNotifying = SystemNotifier(),
          defaults: UserDefaults = .standard,
          now: @escaping () -> Date = Date.init,
+         readBattery: @escaping () -> BatteryReading? = BatteryReading.current,
          startsAutomatically: Bool = true) {
         self.scanEngine = scanEngine
         self.controller = controller
@@ -79,6 +83,7 @@ final class AppModel: ObservableObject {
         self.defaults = defaults
         self.notifiesOnFinish = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
         self.now = now
+        self.readBattery = readBattery
         self.ledger = Self.loadLedger(defaults: defaults)
         let disabled = Set(defaults.stringArray(forKey: Self.disabledRulesKey) ?? [])
         self.rules = Rule.defaults().map { rule in
@@ -234,8 +239,12 @@ final class AppModel: ObservableObject {
             now.timeIntervalSince($0) <= graceSeconds
         } == true
 
+        let reading = readBattery()
+        if reading != battery { battery = reading }
+        lowBattery.update(reading)
+
         let newDecision = decidePower(PowerInputs(
-            restNow: restNow, pinnedUntil: pinnedUntil, keepScreenOn: keepScreenOn,
+            restNow: restNow, lowBattery: lowBattery.isLow, pinnedUntil: pinnedUntil, keepScreenOn: keepScreenOn,
             agentHolds: result.agentHolds, processHolds: result.processHolds,
             workingCount: result.workingSessionCount, graceActive: graceActive,
             graceUntil: graceActive ? lastAgentWorkingAt?.addingTimeInterval(graceSeconds) : nil,
@@ -301,7 +310,11 @@ final class AppModel: ObservableObject {
         case .reviewing:
             base = "Screen on. Mac stays awake, screen won't dim."
         case .suppressed:
-            base = pauseLine
+            if !restNow, let percent = battery?.percent {
+                base = "Battery at \(percent)%. Barista lets the Mac sleep until you plug in."
+            } else {
+                base = pauseLine
+            }
         }
         // The screen modifier is worth a word wherever it is not the headline.
         return decision.displayHold && decision.iconState != .reviewing

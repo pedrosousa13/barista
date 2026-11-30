@@ -9,6 +9,7 @@ final class AppModelTests: XCTestCase {
     private var scanner: BlockingScanner!
     private var controller: TestController!
     private var clock: Date!
+    private var battery: BatteryReading?
     private var model: AppModel!
 
     override func setUp() async throws {
@@ -18,7 +19,7 @@ final class AppModelTests: XCTestCase {
         controller = TestController()
         clock = Date(timeIntervalSince1970: 1_700_000_000)
         model = AppModel(scanEngine: scanner, controller: controller, defaults: defaults,
-                         now: { [unowned self] in self.clock }, startsAutomatically: false)
+                         now: { [unowned self] in self.clock }, readBattery: { [unowned self] in self.battery }, startsAutomatically: false)
     }
 
     override func tearDown() async throws {
@@ -199,7 +200,7 @@ final class AppModelTests: XCTestCase {
     func testTimerFollowsTheInterval() async {
         scanner.finish()   // every scan returns at once with this output
         let auto = AppModel(scanEngine: scanner, controller: controller, defaults: defaults,
-                            now: { [unowned self] in self.clock }, startsAutomatically: true)
+                            now: { [unowned self] in self.clock }, readBattery: { [unowned self] in self.battery }, startsAutomatically: true)
         await auto.scanTask?.value
         XCTAssertEqual(auto.scheduledInterval, 30)
 
@@ -365,6 +366,7 @@ final class AppModelPreferenceTests: XCTestCase {
     private var defaults: UserDefaults!
     private var suite: String!
     private var clock = Date(timeIntervalSince1970: 1_700_000_000)
+    private var battery: BatteryReading?
 
     override func setUp() async throws {
         suite = "BaristaPrefs.\(UUID().uuidString)"
@@ -380,7 +382,7 @@ final class AppModelPreferenceTests: XCTestCase {
 
     private func makeModel() -> AppModel {
         AppModel(scanEngine: scanner, controller: NullController(), notifier: notifier, defaults: defaults,
-                 now: { [unowned self] in self.clock }, startsAutomatically: false)
+                 now: { [unowned self] in self.clock }, readBattery: { [unowned self] in self.battery }, startsAutomatically: false)
     }
 
     func testRuleSwitchesSurviveRelaunch() {
@@ -449,6 +451,25 @@ final class AppModelPreferenceTests: XCTestCase {
         await scan(model, working: true, after: 0)
         await scan(model, working: false, after: 120)
         XCTAssertEqual(notifier.finished, [])
+    }
+
+    func testLowBatteryReleasesHoldsUntilPluggedIn() {
+        let model = makeModel()
+        model.pin(minutes: nil)
+        XCTAssertTrue(model.decision.systemHold)
+
+        battery = BatteryReading(onBattery: true, percent: 19)
+        model.tick()
+        XCTAssertFalse(model.decision.systemHold)
+        XCTAssertEqual(model.headline, "Battery at 19%. Barista lets the Mac sleep until you plug in.")
+
+        battery = BatteryReading(onBattery: true, percent: 25)   // a reading above the line is not enough
+        model.tick()
+        XCTAssertFalse(model.decision.systemHold)
+
+        battery = BatteryReading(onBattery: false, percent: 25)
+        model.tick()
+        XCTAssertTrue(model.decision.systemHold, "the pin comes back on power")
     }
 
     func testUntilResumePauseStays() {

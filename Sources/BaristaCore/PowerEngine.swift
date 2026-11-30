@@ -13,6 +13,8 @@ public enum IconState: String, Equatable {
 /// decision is deterministic and unit-testable.
 public struct PowerInputs: Equatable {
     public var restNow: Bool
+    /// On battery and low: release every hold so the Mac can sleep.
+    public var lowBattery: Bool
     public var pinnedUntil: Date?      // nil = no pin, .distantFuture = infinite
     /// The screen modifier: whatever is holding the Mac awake also keeps the
     /// display lit. On its own (nothing else holding) it acts as an
@@ -29,6 +31,7 @@ public struct PowerInputs: Equatable {
     public var now: Date
 
     public init(restNow: Bool = false,
+                lowBattery: Bool = false,
                 pinnedUntil: Date? = nil,
                 keepScreenOn: Bool = false,
                 agentHolds: [String] = [],
@@ -38,6 +41,7 @@ public struct PowerInputs: Equatable {
                 graceUntil: Date? = nil,
                 now: Date = Date()) {
         self.restNow = restNow
+        self.lowBattery = lowBattery
         self.pinnedUntil = pinnedUntil
         self.keepScreenOn = keepScreenOn
         self.agentHolds = agentHolds
@@ -60,6 +64,7 @@ public struct PowerDecision: Equatable {
 
 /// The precedence ladder, as one pure function:
 ///   1. Pause  -> suppress everything
+///   1b. Low battery (on battery, at or under 20%) -> suppress everything
 ///   2. Pin    -> your intent, survives agents finishing
 ///   3. Agent + batch rules
 ///   4. Nothing active -> the Mac sleeps normally
@@ -71,6 +76,11 @@ public func decidePower(_ input: PowerInputs) -> PowerDecision {
         return PowerDecision(systemHold: false, displayHold: false,
                              iconState: .suppressed, workingCount: 0,
                              reasons: ["Paused until you resume"])
+    }
+    if input.lowBattery {
+        return PowerDecision(systemHold: false, displayHold: false,
+                             iconState: .suppressed, workingCount: input.workingCount,
+                             reasons: ["Battery low, the Mac can sleep"])
     }
 
     let pinActive = input.pinnedUntil.map { $0 > input.now } ?? false

@@ -126,4 +126,27 @@ final class PowerEngineTests: XCTestCase {
         let last = decidePower(PowerInputs(graceActive: true, graceUntil: now.addingTimeInterval(20), now: now))
         XCTAssertEqual(last.reasons.first, "Agents just finished, Mac can sleep in 1 min")
     }
+
+    func testLowBatteryReleasesEveryHold() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let d = decidePower(PowerInputs(lowBattery: true, pinnedUntil: .distantFuture, keepScreenOn: true,
+                                        agentHolds: ["Claude Code"], workingCount: 1, now: now))
+        XCTAssertFalse(d.systemHold)
+        XCTAssertFalse(d.displayHold)
+        XCTAssertEqual(d.iconState, .suppressed)
+    }
+
+    func testLatchHoldsUntilPower() {
+        var latch = LowBatteryLatch(threshold: 20)
+        latch.update(BatteryReading(onBattery: true, percent: 40))
+        XCTAssertFalse(latch.isLow)
+        latch.update(BatteryReading(onBattery: true, percent: 20))
+        XCTAssertTrue(latch.isLow)
+        latch.update(BatteryReading(onBattery: true, percent: 22))
+        XCTAssertTrue(latch.isLow)
+        latch.update(BatteryReading(onBattery: false, percent: 22))
+        XCTAssertFalse(latch.isLow)
+        latch.update(nil)
+        XCTAssertFalse(latch.isLow)
+    }
 }
