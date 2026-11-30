@@ -356,14 +356,14 @@ final class SessionDetailTests: XCTestCase {
         session.account = "personal"
         session.activity = "xcodebuild running"
         XCTAssertEqual(PopoverView().sessionDetailVariants(session), [
-            "working · xcodebuild running · T3 Code · personal · checkout-service",
-            "working · xcodebuild running · personal · checkout-service",
-            "working · xcodebuild running · personal",
+            "xcodebuild running · T3 Code · personal · checkout-service",
+            "xcodebuild running · personal · checkout-service",
+            "xcodebuild running · personal",
         ])
 
         session.title = nil
         session.host = nil
-        XCTAssertEqual(PopoverView().sessionDetailVariants(session), ["working · xcodebuild running · personal"])
+        XCTAssertEqual(PopoverView().sessionDetailVariants(session), ["xcodebuild running · personal"])
     }
 }
 

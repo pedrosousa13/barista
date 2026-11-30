@@ -7,6 +7,7 @@ import BaristaCore
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @State private var hoveredSession: pid_t?
 
     private let accent = Color(red: 0.706, green: 0.388, blue: 0.184) // #B4632F
 
@@ -28,7 +29,7 @@ struct PopoverView: View {
             Divider()
             footer
         }
-        .frame(width: 320)
+        .frame(width: 340)
         // Fresh state on open, even between the slower idle scans. A
         // .window MenuBarExtra can keep this view alive between opens, so
         // onAppear alone may fire only once; its window becoming key fires on
@@ -43,31 +44,36 @@ struct PopoverView: View {
     // MARK: - Sections
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(model.decision.systemHold ? accent : Color.secondary.opacity(0.4))
-                    .frame(width: 9, height: 9)
-                Text("Barista")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                Spacer()
-                Text(model.decision.systemHold ? "awake" : "sleeps")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(model.headline)
+                    .font(.system(size: 13, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                statusPill
             }
-            Text(model.headline)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             if let line = model.ledgerLine {
                 Text(line)
-                    .font(.system(size: 10))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
         .padding(.bottom, 10)
+    }
+
+    /// One word for the Mac's state: Awake, Can sleep, or Paused.
+    private var statusPill: some View {
+        let (label, tint): (String, Color) = model.restNow ? ("Paused", .secondary)
+            : model.decision.systemHold ? ("Awake", accent) : ("Can sleep", .secondary)
+        return Text(label)
+            .font(.system(size: 10.5, weight: .semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(tint)
+            .background(Capsule().fill(tint.opacity(0.16)))
+            .fixedSize()
     }
 
     private var restBanner: some View {
@@ -80,7 +86,7 @@ struct PopoverView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(accent)
         }
-        .padding(14)
+        .padding(16)
     }
 
     /// Cap visible sessions per rule so 20 or 30 agents stay usable. Sessions
@@ -129,23 +135,26 @@ struct PopoverView: View {
     /// Holds Barista does not own, so "why is my Mac still awake" has an
     /// answer even when Barista is paused.
     private var otherHoldsSection: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Also keeping the Mac awake")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 5) {
+            sectionLabel("Also keeping the Mac awake")
             ForEach(model.otherHolds.prefix(3)) { hold in
-                HStack(spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(hold.process)
-                        .font(.system(size: 11.5, weight: .medium))
-                    Text([hold.onBehalfOf.map { "for \($0)" }, hold.name, hold.keepsDisplayOn ? "screen on" : nil]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12, weight: .medium))
+                    Text(hold.name)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.tertiary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 0)
+                    if hold.keepsDisplayOn {
+                        Image(systemName: "display")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.tertiary)
+                            .help("Keeps the screen on too")
+                    }
                 }
-                .help("pid \(hold.pid): \(hold.name)")
+                .help([hold.onBehalfOf.map { "For \($0)." }, "pid \(hold.pid): \(hold.name)"].compactMap { $0 }.joined(separator: " "))
             }
             if model.otherHolds.count > 3 {
                 Text("+ \(model.otherHolds.count - 3) more")
@@ -153,8 +162,8 @@ struct PopoverView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     private func moreRow(hidden: Int, hiddenWorking: Int) -> some View {
@@ -172,46 +181,62 @@ struct PopoverView: View {
     }
 
     private func ruleRow(_ rule: Rule) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(rule.displayName)
-                    .font(.system(size: 12.5, weight: .semibold))
-                Text(ruleSubtitle(rule))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-            }
+        HStack(spacing: 6) {
+            sectionLabel(rule.displayName)
+            Text(ruleSubtitle(rule))
+                .font(.system(size: 10.5))
+                .foregroundStyle(.tertiary)
             Spacer()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 3)
     }
 
     private func sessionRow(_ session: AgentSession) -> some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(session.isWorking ? accent : Color.secondary.opacity(0.4))
-                .frame(width: 6, height: 6)
-            VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            // Filled while working, a hollow ring while waiting for you.
+            Group {
+                if session.isWorking {
+                    Circle().fill(accent)
+                } else {
+                    Circle().strokeBorder(Color.secondary.opacity(0.7), lineWidth: 1.3)
+                }
+            }
+            .frame(width: 7, height: 7)
+            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+            VStack(alignment: .leading, spacing: 1) {
                 Text(sessionName(session))
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(session.isWorking ? Color.primary : Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 // Longest variant that fits on one line; the last one truncates.
-                ViewThatFits(in: .horizontal) {
-                    ForEach(sessionDetailVariants(session), id: \.self) { detail in
-                        Text(detail).lineLimit(1)
+                let variants = sessionDetailVariants(session)
+                if !variants.isEmpty {
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(variants, id: \.self) { detail in
+                            Text(detail).lineLimit(1)
+                        }
                     }
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
                 }
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if !session.isWorking {
+                Text("waiting")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding(.leading, 34)
-        .padding(.trailing, 14)
-        .padding(.vertical, 3)
-        .opacity(session.isWorking ? 1 : 0.65)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 6)
+            .fill(hoveredSession == session.pid ? Color.primary.opacity(0.07) : .clear))
+        .padding(.horizontal, 8)
         .contentShape(Rectangle())
+        .onHover { hoveredSession = $0 ? session.pid : (hoveredSession == session.pid ? nil : hoveredSession) }
         .onTapGesture { model.reveal(session) }
         .help(session.host.map { "Click to open \($0). \(session.shortFolder)" }
               ?? "Click to show \(session.shortFolder) in Finder")
@@ -224,21 +249,20 @@ struct PopoverView: View {
     }
 
     /// The detail line from fullest to shortest, for the popover to pick the
-    /// first that fits: "working · xcodebuild running · T3 Code · personal ·
+    /// first that fits: "xcodebuild running · T3 Code · personal ·
     /// checkout-service", then without the host app, then without the folder.
-    /// State, running command and account always stay.
+    /// The running command and account always stay. State is the dot.
     func sessionDetailVariants(_ session: AgentSession) -> [String] {
-        let state = session.isWorking ? "working" : "waiting for you"
         let folder = session.title?.isEmpty == false && !session.folderLabel.isEmpty ? session.folderLabel : nil
         func line(host: Bool, folder includeFolder: Bool) -> String {
-            [state, session.activity, host ? session.host : nil, session.account,
+            [session.activity, host ? session.host : nil, session.account,
              includeFolder ? folder : nil]
                 .compactMap { $0 }
                 .joined(separator: " · ")
         }
         var variants: [String] = []
         for candidate in [line(host: true, folder: true), line(host: false, folder: true),
-                          line(host: false, folder: false)] where !variants.contains(candidate) {
+                          line(host: false, folder: false)] where !candidate.isEmpty && !variants.contains(candidate) {
             variants.append(candidate)
         }
         return variants
@@ -252,10 +276,8 @@ struct PopoverView: View {
     private static let menuPins = [180, 240, 360, 480]
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("Keep awake")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("Keep awake")
             HStack(spacing: 6) {
                 ForEach(quickPins, id: \.self) { minutes in
                     chip(pinChipTitle(minutes: minutes), active: isPinned(minutes: minutes)) {
@@ -266,29 +288,26 @@ struct PopoverView: View {
                 moreChip
             }
             screenOnRow
-            HStack(spacing: 4) {
+            Divider()
+                .padding(.top, 4)
+            HStack(spacing: 2) {
                 if DemoMode.isScreenshotRun {
                     // ImageRenderer cannot draw a Menu.
-                    Text("Pause Barista")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                    footerLabel("Pause", systemImage: "pause.circle")
                 } else {
-                Menu {
-                    Button("For 30 minutes") { model.rest(minutes: 30) }
-                    Button("For 1 hour") { model.rest(minutes: 60) }
-                    Button("For 2 hours") { model.rest(minutes: 120) }
-                    Divider()
-                    Button("Until I resume") { model.rest() }
-                } label: {
-                    Text("Pause Barista")
-                        .font(.system(size: 11))
-                } primaryAction: {
-                    model.rest(minutes: 60)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .foregroundStyle(.secondary)
-                .help("Stop keeping the Mac awake for an hour; the arrow has other lengths. The Mac sleeps on its normal schedule, then Barista resumes.")
+                    Menu {
+                        Button("For 30 minutes") { model.rest(minutes: 30) }
+                        Button("For 1 hour") { model.rest(minutes: 60) }
+                        Button("For 2 hours") { model.rest(minutes: 120) }
+                        Divider()
+                        Button("Until I resume") { model.rest() }
+                    } label: {
+                        footerLabel("Pause", systemImage: "pause.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Stop keeping the Mac awake for a while. The Mac sleeps on its normal schedule, then Barista resumes.")
                 }
                 Spacer()
                 footerButton("Settings…", systemImage: "gearshape") {
@@ -301,10 +320,11 @@ struct PopoverView: View {
                     .keyboardShortcut("q", modifiers: .command)
                     .help("Quit Barista (⌘Q)")
             }
-            .padding(.top, 4)
+            .padding(.horizontal, -8)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
     }
 
     /// The longer durations and the infinite hold live in a menu, so the chip
@@ -408,24 +428,39 @@ struct PopoverView: View {
     /// A footer action with a full-height click target, not just its text.
     private func footerButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.system(size: 11.5))
-                .padding(.horizontal, 8)
-                .frame(minHeight: 28)
-                .contentShape(Rectangle())
+            footerLabel(title, systemImage: systemImage)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .focusable(false)
+    }
+
+    private func footerLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 30)
+            .contentShape(Rectangle())
+    }
+
+    /// The one style for every section heading in the popover.
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text.uppercased())
+            .font(.system(size: 10, weight: .semibold))
+            .tracking(0.6)
+            .foregroundStyle(.secondary)
     }
 
     private func chip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11.5, weight: .medium))
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusable(false)
         .background(active ? accent.opacity(0.16) : Color.secondary.opacity(0.1))
         .foregroundStyle(active ? accent : Color.primary)
         .clipShape(RoundedRectangle(cornerRadius: 7))
@@ -435,7 +470,8 @@ struct PopoverView: View {
         switch rule.kind {
         case .whileAgentWorking:
             let n = model.sessions.filter { $0.ruleID == rule.id }.count
-            return n == 0 ? "no sessions running" : "\(n) session\(n == 1 ? "" : "s") · holds while working"
+            let working = model.sessions.filter { $0.ruleID == rule.id && $0.isWorking }.count
+            return working == 0 ? "\(n) waiting" : "\(working) of \(n) working"
         case .whileProcessRuns:
             return rule.enabled ? "running · holds until it exits" : "running · not holding"
         }
