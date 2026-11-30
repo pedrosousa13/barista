@@ -64,12 +64,36 @@ enum GlyphRenderer {
     private static var cache: [String: NSImage] = [:]
 
     /// A template image for the menu bar, or nil for `.classic`, which uses SF Symbols.
+    /// Glyphs are drawn on an 18 pt grid but scaled here to the optical size
+    /// of the menu bar's own icons: about 15 pt tall, up to 20 pt wide,
+    /// centred. Strokes keep one weight whatever the scale.
+    static let targetHeight: CGFloat = 15
+    static let maxWidth: CGFloat = 20
+    static let strokeWidth: CGFloat = 1.5
+
     static func image(_ style: GlyphStyle, _ state: GlyphState) -> NSImage? {
         guard let shapes = style.shapes else { return nil }
         let key = "\(style.rawValue).\(state)"
         if let cached = cache[key] { return cached }
-        let width: CGFloat = state == .paused ? 26 : 18
-        let image = NSImage(size: NSSize(width: width, height: 18), flipped: true) { _ in
+
+        let all = [shapes.body] + (shapes.holes.map { [$0] } ?? []) + shapes.solids + shapes.strokes
+        var bounds = all.map { SVGPath.bezier($0).bounds }.reduce(CGRect.null) { $0.union($1) }
+        bounds = bounds.insetBy(dx: -strokeWidth / 2, dy: -strokeWidth / 2)
+        let scale = min(targetHeight / bounds.height, maxWidth / bounds.width)
+        let glyphWidth = max(18, (bounds.width * scale).rounded(.up))
+        let height: CGFloat = 18
+        var transform = AffineTransform(translationByX: (glyphWidth - bounds.width * scale) / 2,
+                                        byY: (height - bounds.height * scale) / 2)
+        transform.scale(scale)
+        transform.translate(x: -bounds.minX, y: -bounds.minY)
+        func path(_ data: String) -> NSBezierPath {
+            let path = SVGPath.bezier(data)
+            path.transform(using: transform)
+            return path
+        }
+
+        let width = state == .paused ? glyphWidth + 7 : glyphWidth
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: true) { _ in
             // Paused dims the whole glyph once, so overlapping strokes do not darken.
             let context = NSGraphicsContext.current?.cgContext
             if state == .paused {
@@ -77,25 +101,25 @@ enum GlyphRenderer {
                 context?.beginTransparencyLayer(auxiliaryInfo: nil)
             }
             NSColor.black.set()
-            let body = SVGPath.bezier(shapes.body)
+            let body = path(shapes.body)
             if state == .active {
-                if let holes = shapes.holes { body.append(SVGPath.bezier(holes)) }
+                if let holes = shapes.holes { body.append(path(holes)) }
                 body.windingRule = .evenOdd
                 body.fill()
             } else {
                 stroke(body)
             }
-            shapes.solids.forEach { SVGPath.bezier($0).fill() }
-            shapes.strokes.forEach { stroke(SVGPath.bezier($0)) }
+            shapes.solids.forEach { path($0).fill() }
+            shapes.strokes.forEach { stroke(path($0)) }
             if state == .paused {
                 context?.endTransparencyLayer()
                 context?.setAlpha(1)
                 NSColor.black.set()
-                for x in [21.0, 24.0] {
+                for x in [glyphWidth + 2.5, glyphWidth + 5.5] {
                     let bar = NSBezierPath()
-                    bar.move(to: NSPoint(x: x, y: 6))
-                    bar.line(to: NSPoint(x: x, y: 12))
-                    bar.lineWidth = 1.6
+                    bar.move(to: NSPoint(x: x, y: 5.5))
+                    bar.line(to: NSPoint(x: x, y: 12.5))
+                    bar.lineWidth = 1.7
                     bar.lineCapStyle = .round
                     bar.stroke()
                 }
@@ -109,7 +133,7 @@ enum GlyphRenderer {
     }
 
     private static func stroke(_ path: NSBezierPath) {
-        path.lineWidth = 1.4
+        path.lineWidth = strokeWidth
         path.lineCapStyle = .round
         path.lineJoinStyle = .round
         path.stroke()
