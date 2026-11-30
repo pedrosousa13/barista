@@ -7,6 +7,10 @@ import BaristaCore
 /// rules and the sessions they cover, then the "right now" intent chips.
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
+    // Collapsed sections, remembered between opens.
+    @AppStorage("popover.settingsOpen") private var settingsOpen = false
+    @AppStorage("popover.idleAgentsOpen") private var idleAgentsOpen = false
+    @AppStorage("popover.otherHoldsOpen") private var otherHoldsOpen = false
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     private let accent = Color(red: 0.706, green: 0.388, blue: 0.184) // #B4632F
@@ -106,9 +110,17 @@ struct PopoverView: View {
         }
     }
 
+    /// Agents with no session right now fold into one row, so the list shows
+    /// what is running and not every tool you have installed.
+    private var idleAgentRules: [Rule] {
+        visibleRules.filter { rule in
+            rule.kind == .whileAgentWorking && !model.sessions.contains { $0.ruleID == rule.id }
+        }
+    }
+
     private var rulesAndSessions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(visibleRules) { rule in
+            ForEach(visibleRules.filter { !idleAgentRules.contains($0) }) { rule in
                 ruleRow(rule)
                 let ruleSessions = model.sessions.filter { $0.ruleID == rule.id }
                 ForEach(ruleSessions.prefix(maxSessionsShown)) { session in
@@ -119,6 +131,16 @@ struct PopoverView: View {
                             hiddenWorking: ruleSessions.dropFirst(maxSessionsShown).filter(\.isWorking).count)
                 }
             }
+            let idle = idleAgentRules
+            if !idle.isEmpty {
+                CollapsibleHeader(title: idle.count == visibleRules.count ? "\(idle.count) agents" : "\(idle.count) more agent\(idle.count == 1 ? "" : "s")",
+                                  detail: "no sessions running", isOpen: $idleAgentsOpen)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 5)
+                if idleAgentsOpen {
+                    ForEach(idle) { rule in ruleRow(rule) }
+                }
+            }
         }
         .padding(.vertical, 4)
     }
@@ -127,27 +149,28 @@ struct PopoverView: View {
     /// answer even when Barista is paused.
     private var otherHoldsSection: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Also keeping the Mac awake")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
-            ForEach(model.otherHolds.prefix(4)) { hold in
-                HStack(spacing: 4) {
-                    Text(hold.process)
-                        .font(.system(size: 11.5, weight: .medium))
-                    Text([hold.onBehalfOf.map { "for \($0)" }, hold.name, hold.keepsDisplayOn ? "screen on" : nil]
-                        .compactMap { $0 }.joined(separator: " · "))
+            CollapsibleHeader(title: "Also keeping the Mac awake",
+                              detail: Self.holdNames(model.otherHolds), isOpen: $otherHoldsOpen)
+            if otherHoldsOpen {
+                ForEach(model.otherHolds.prefix(4)) { hold in
+                    HStack(spacing: 4) {
+                        Text(hold.process)
+                            .font(.system(size: 11.5, weight: .medium))
+                        Text([hold.onBehalfOf.map { "for \($0)" }, hold.name, hold.keepsDisplayOn ? "screen on" : nil]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 0)
+                    }
+                    .help("pid \(hold.pid): \(hold.name)")
+                }
+                if model.otherHolds.count > 4 {
+                    Text("+ \(model.otherHolds.count - 4) more")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
                 }
-                .help("pid \(hold.pid): \(hold.name)")
-            }
-            if model.otherHolds.count > 4 {
-                Text("+ \(model.otherHolds.count - 4) more")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 14)
@@ -276,10 +299,15 @@ struct PopoverView: View {
                 moreChip
             }
             screenOnRow
-            if !DemoMode.isScreenshotRun {
-                notifyRow
-                openAtLoginRow
-                glyphRow
+            CollapsibleHeader(title: "Settings", detail: nil, isOpen: $settingsOpen)
+                .padding(.top, 4)
+            if settingsOpen && !DemoMode.isScreenshotRun {
+                VStack(alignment: .leading, spacing: 3) {
+                    notifyRow
+                    openAtLoginRow
+                    glyphRow
+                }
+                .padding(.leading, 14)
             }
             HStack {
                 if DemoMode.isScreenshotRun {
@@ -505,6 +533,14 @@ struct PopoverView: View {
         .clipShape(RoundedRectangle(cornerRadius: 7))
     }
 
+    /// "caffeinate, xcodebuild + 1" for the collapsed other-holds row.
+    static func holdNames(_ holds: [OtherHold]) -> String {
+        var names: [String] = []
+        for hold in holds where !names.contains(hold.process) { names.append(hold.process) }
+        let shown = names.prefix(2).joined(separator: ", ")
+        return names.count > 2 ? "\(shown) + \(names.count - 2)" : shown
+    }
+
     private func ruleSubtitle(_ rule: Rule) -> String {
         switch rule.kind {
         case .whileAgentWorking:
@@ -521,5 +557,38 @@ struct PopoverView: View {
 
     private func isInfinitePin() -> Bool {
         model.pinnedUntil == .distantFuture
+    }
+}
+
+/// A section header that opens and closes the rows under it.
+struct CollapsibleHeader: View {
+    let title: String
+    let detail: String?
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.15)) { isOpen.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .frame(width: 10)
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(isOpen ? "Hide \(title)" : "Show \(title)"))
     }
 }
