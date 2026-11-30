@@ -59,7 +59,11 @@ struct MenuBarLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: model.iconSymbol)
+            if let image = model.iconImage {
+                Image(nsImage: image)
+            } else {
+                Image(systemName: model.iconSymbol)
+            }
             if let count = model.iconCount {
                 Text("\(count)")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))

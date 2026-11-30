@@ -525,3 +525,58 @@ final class URLCommandTests: XCTestCase {
         XCTAssertNil(parse("crema://hold"))
     }
 }
+
+final class GlyphTests: XCTestCase {
+    func testParsesEveryCommandTheGlyphsUse() {
+        let commands = SVGPath.commands("M1 2 H5 V6 L7 8 C1 2 3 4 5 6 Q9 9 10 10 Z")
+        XCTAssertEqual(commands.count, 7)
+        XCTAssertEqual(commands.first, .move(CGPoint(x: 1, y: 2)))
+        XCTAssertEqual(commands[1], .line(CGPoint(x: 5, y: 2)))
+        XCTAssertEqual(commands[2], .line(CGPoint(x: 5, y: 6)))
+        XCTAssertEqual(commands.last, .close)
+        XCTAssertEqual(SVGPath.commands("M1-2 L-3.5-4").last, .line(CGPoint(x: -3.5, y: -4)))
+    }
+
+    func testEveryGlyphFitsTheGrid() {
+        for style in GlyphStyle.allCases {
+            guard let shapes = style.shapes else { continue }
+            for data in [shapes.body] + (shapes.holes.map { [$0] } ?? []) + shapes.solids + shapes.strokes {
+                let bounds = SVGPath.bezier(data).bounds
+                XCTAssertTrue(bounds.width > 0 || bounds.height > 0, "\(style) has an empty path")
+                XCTAssertTrue(CGRect(x: 0, y: 0, width: 18, height: 18).contains(bounds), "\(style) leaves the 18 pt grid: \(bounds)")
+            }
+            for state in [GlyphState.idle, .active, .paused] {
+                XCTAssertNotNil(GlyphRenderer.image(style, state))
+            }
+        }
+        XCTAssertNil(GlyphRenderer.image(.classic, .active))
+    }
+}
+
+@MainActor
+final class GlyphPreferenceTests: XCTestCase {
+    func testPickedGlyphSurvivesRelaunchAndDefaultsToDemitasse() {
+        let suite = "BaristaGlyph.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func make() -> AppModel {
+            AppModel(scanEngine: SilentScanner(), controller: SilentController(), notifier: SilentNotifier(),
+                     defaults: defaults, readBattery: { nil }, startsAutomatically: false)
+        }
+        XCTAssertEqual(make().glyphStyle, .demitasse)
+        make().setGlyphStyle(.jug)
+        XCTAssertEqual(make().glyphStyle, .jug)
+    }
+}
+
+private final class SilentScanner: SessionScanning {
+    func run(rules: [Rule], now: Date) -> SessionScanner.Output { .init() }
+}
+private final class SilentController: PowerControlling {
+    var holdsSystem = false
+    func apply(_ decision: PowerDecision) -> Bool { true }
+}
+private final class SilentNotifier: AgentNotifying {
+    func agentFinished(_ session: AgentSession) {}
+    func requestPermission() {}
+}

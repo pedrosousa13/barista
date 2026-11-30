@@ -34,6 +34,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var pausedUntil: Date?      // nil while paused = until you resume
     @Published private(set) var holdFailed = false      // the OS refused an assertion we wanted
     @Published private(set) var notifiesOnFinish: Bool
+    @Published private(set) var glyphStyle: GlyphStyle
     @Published private(set) var battery: BatteryReading?
     private var lowBattery = LowBatteryLatch()
     private let readBattery: () -> BatteryReading?
@@ -84,6 +85,7 @@ final class AppModel: ObservableObject {
         self.notifier = notifier
         self.defaults = defaults
         self.notifiesOnFinish = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
+        self.glyphStyle = defaults.string(forKey: Self.glyphKey).flatMap(GlyphStyle.init(rawValue:)) ?? .standard
         self.now = now
         self.readBattery = readBattery
         self.ledger = Self.loadLedger(defaults: defaults)
@@ -161,6 +163,11 @@ final class AppModel: ObservableObject {
     /// Bring forward the app a session runs in, else show its folder.
     func reveal(_ session: AgentSession) {
         SessionOpener.open(hostBundlePath: session.hostBundlePath, folder: session.folder)
+    }
+
+    func setGlyphStyle(_ style: GlyphStyle) {
+        glyphStyle = style
+        defaults.set(style.rawValue, forKey: Self.glyphKey)
     }
 
     func setNotifiesOnFinish(_ on: Bool) {
@@ -286,6 +293,19 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// The picked glyph drawn for the current state, or nil to use `iconSymbol`
+    /// (the classic SF Symbols cup, or the warning when a hold failed).
+    var iconImage: NSImage? {
+        guard !holdFailed else { return nil }
+        let state: GlyphState
+        switch decision.iconState {
+        case .working, .holding, .reviewing: state = .active
+        case .idle: state = .idle
+        case .suppressed: state = .paused
+        }
+        return GlyphRenderer.image(glyphStyle, state)
+    }
+
     var iconCount: Int? {
         (decision.iconState == .working && decision.workingCount > 0) ? decision.workingCount : nil
     }
@@ -341,6 +361,7 @@ final class AppModel: ObservableObject {
     /// the screen switch, Pause) are not saved, so a login never starts one.
     private static let disabledRulesKey = "disabledRuleIDs"
     private static let notifyKey = "notifyOnFinish"
+    private static let glyphKey = "menuBarGlyph"
 
     /// One honest, falsifiable line: how long Barista actually held the Mac
     /// awake over the trailing day, and how often it let go. Hidden until an

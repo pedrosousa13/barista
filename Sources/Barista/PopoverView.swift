@@ -279,6 +279,7 @@ struct PopoverView: View {
             if !DemoMode.isScreenshotRun {
                 notifyRow
                 openAtLoginRow
+                glyphRow
             }
             HStack {
                 if DemoMode.isScreenshotRun {
@@ -389,6 +390,37 @@ struct PopoverView: View {
         }
         .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
         .help("Start Barista when you log in to your Mac.")
+    }
+
+    private var glyphRow: some View {
+        HStack(spacing: 7) {
+            Text("Menu bar icon")
+                .font(.system(size: 11.5))
+            Menu {
+                ForEach(GlyphStyle.allCases) { style in
+                    Button {
+                        model.setGlyphStyle(style)
+                    } label: {
+                        Label {
+                            Text(style.displayName)
+                        } icon: {
+                            if let image = GlyphRenderer.image(style, .active) {
+                                Image(nsImage: image)
+                            } else {
+                                Image(systemName: "cup.and.saucer.fill")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Text(model.glyphStyle.displayName)
+                    .font(.system(size: 11.5))
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            Spacer()
+        }
+        .help("Pick the glyph Barista shows in the menu bar.")
     }
 
     private var notifyRow: some View {
