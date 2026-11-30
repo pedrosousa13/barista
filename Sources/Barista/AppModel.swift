@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var pinnedUntil: Date?
     @Published private(set) var pinnedMinutes: Int?     // chosen finite duration, for chip highlight
     @Published private(set) var restNow = false
+    @Published private(set) var pausedUntil: Date?      // nil while paused = until you resume
     @Published private(set) var holdFailed = false      // the OS refused an assertion we wanted
 
     // Only one detached scan can access the detector at a time.
@@ -64,6 +65,12 @@ final class AppModel: ObservableObject {
         self.defaults = defaults
         self.now = now
         self.ledger = Self.loadLedger(defaults: defaults)
+        let disabled = Set(defaults.stringArray(forKey: Self.disabledRulesKey) ?? [])
+        self.rules = Rule.defaults().map { rule in
+            var rule = rule
+            if disabled.contains(rule.id) { rule.enabled = false }
+            return rule
+        }
         guard startsAutomatically else { return }
         scansAutomatically = true
         tick()
@@ -112,8 +119,10 @@ final class AppModel: ObservableObject {
         tick()
     }
 
-    func rest() {
+    /// Pause. `minutes == nil` means until you resume.
+    func rest(minutes: Int? = nil) {
         restNow = true
+        pausedUntil = minutes.map { now().addingTimeInterval(Double($0) * 60) }
         keepScreenOn = false
         pinnedUntil = nil
         pinnedMinutes = nil
@@ -122,12 +131,14 @@ final class AppModel: ObservableObject {
 
     func resume() {
         restNow = false
+        pausedUntil = nil
         tick()
     }
 
     func setRule(id: String, enabled: Bool) {
         guard let index = rules.firstIndex(where: { $0.id == id }) else { return }
         rules[index].enabled = enabled
+        defaults.set(rules.filter { !$0.enabled }.map(\.id), forKey: Self.disabledRulesKey)
         tick()
     }
 
@@ -168,6 +179,10 @@ final class AppModel: ObservableObject {
             pinnedUntil = nil
             pinnedMinutes = nil
         }
+        if restNow, let until = pausedUntil, until <= now {
+            restNow = false
+            pausedUntil = nil
+        }
 
         let result = engine.evaluate(rules: rules, processes: latestScan.processes,
                                      workingPIDs: latestScan.workingPIDs)
@@ -193,7 +208,9 @@ final class AppModel: ObservableObject {
         let newDecision = decidePower(PowerInputs(
             restNow: restNow, pinnedUntil: pinnedUntil, keepScreenOn: keepScreenOn,
             agentHolds: result.agentHolds, processHolds: result.processHolds,
-            workingCount: result.workingSessionCount, graceActive: graceActive, now: now
+            workingCount: result.workingSessionCount, graceActive: graceActive,
+            graceUntil: graceActive ? lastAgentWorkingAt?.addingTimeInterval(graceSeconds) : nil,
+            now: now
         ))
         if newDecision != decision { decision = newDecision }
         let failed = !controller.apply(decision)
@@ -240,11 +257,18 @@ final class AppModel: ObservableObject {
         case .reviewing:
             base = "Screen on. Mac stays awake, screen won't dim."
         case .suppressed:
-            base = "Paused. Barista won't keep the Mac awake until you resume."
+            base = pauseLine
         }
         // The screen modifier is worth a word wherever it is not the headline.
         return decision.displayHold && decision.iconState != .reviewing
             ? base + " · screen on" : base
+    }
+
+    /// "Paused for another 42 min." or "Paused until you resume."
+    var pauseLine: String {
+        guard let until = pausedUntil else { return "Paused. Barista won't keep the Mac awake until you resume." }
+        let minutes = max(1, Int((until.timeIntervalSince(now()) / 60).rounded(.up)))
+        return "Paused for another \(minutes) min. The Mac sleeps normally."
     }
 
     var workingCount: Int { sessions.filter(\.isWorking).count }
@@ -253,6 +277,9 @@ final class AppModel: ObservableObject {
     // MARK: - Awake ledger
 
     private static let ledgerKey = "holdLedger"
+    /// Rule switches are preferences and survive a relaunch. Holds (timers,
+    /// the screen switch, Pause) are not saved, so a login never starts one.
+    private static let disabledRulesKey = "disabledRuleIDs"
 
     /// One honest, falsifiable line: how long Barista actually held the Mac
     /// awake over the trailing day, and how often it let go. Hidden until an

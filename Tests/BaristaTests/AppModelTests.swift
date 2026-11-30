@@ -358,3 +358,76 @@ final class SessionDetailTests: XCTestCase {
     }
 }
 
+
+@MainActor
+final class AppModelPreferenceTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private var suite: String!
+    private var clock = Date(timeIntervalSince1970: 1_700_000_000)
+
+    override func setUp() async throws {
+        suite = "BaristaPrefs.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suite)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    private func makeModel() -> AppModel {
+        AppModel(scanEngine: InstantScanner(), controller: NullController(), defaults: defaults,
+                 now: { [unowned self] in self.clock }, startsAutomatically: false)
+    }
+
+    func testRuleSwitchesSurviveRelaunch() {
+        makeModel().setRule(id: "agent.codex", enabled: false)
+        let relaunched = makeModel()
+        XCTAssertEqual(relaunched.rules.first { $0.id == "agent.codex" }?.enabled, false)
+        XCTAssertEqual(relaunched.rules.first { $0.id == "agent.claude" }?.enabled, true)
+    }
+
+    func testHoldsDoNotSurviveRelaunch() {
+        let model = makeModel()
+        model.setScreenOn(true)
+        model.pin(minutes: nil)
+        let relaunched = makeModel()
+        XCTAssertFalse(relaunched.keepScreenOn)
+        XCTAssertNil(relaunched.pinnedUntil)
+    }
+
+    func testTimedPauseResumesOnItsOwn() {
+        let model = makeModel()
+        model.rest(minutes: 60)
+        XCTAssertTrue(model.restNow)
+        XCTAssertEqual(model.headline, "Paused for another 60 min. The Mac sleeps normally.")
+        clock = clock.addingTimeInterval(59 * 60)
+        model.tick()
+        XCTAssertTrue(model.restNow)
+        clock = clock.addingTimeInterval(61)
+        model.tick()
+        XCTAssertFalse(model.restNow)
+        XCTAssertNil(model.pausedUntil)
+    }
+
+    func testUntilResumePauseStays() {
+        let model = makeModel()
+        model.rest()
+        clock = clock.addingTimeInterval(24 * 3600)
+        model.tick()
+        XCTAssertTrue(model.restNow)
+        model.resume()
+        XCTAssertFalse(model.restNow)
+    }
+}
+
+private final class InstantScanner: SessionScanning {
+    func run(rules: [Rule], now: Date) -> SessionScanner.Output { .init() }
+}
+
+private final class NullController: PowerControlling {
+    var holdsSystem = false
+    func apply(_ decision: PowerDecision) -> Bool {
+        holdsSystem = decision.systemHold
+        return true
+    }
+}

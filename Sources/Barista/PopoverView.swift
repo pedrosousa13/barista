@@ -239,11 +239,22 @@ struct PopoverView: View {
                 openAtLoginRow
             }
             HStack {
-                Button("Pause Barista") { model.rest() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .help("Stop keeping the Mac awake until you resume. It sleeps on its normal schedule.")
+                Menu {
+                    Button("For 30 minutes") { model.rest(minutes: 30) }
+                    Button("For 1 hour") { model.rest(minutes: 60) }
+                    Button("For 2 hours") { model.rest(minutes: 120) }
+                    Divider()
+                    Button("Until I resume") { model.rest() }
+                } label: {
+                    Text("Pause Barista")
+                        .font(.system(size: 11))
+                } primaryAction: {
+                    model.rest(minutes: 60)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .foregroundStyle(.secondary)
+                .help("Stop keeping the Mac awake for an hour; the arrow has other lengths. The Mac sleeps on its normal schedule, then Barista resumes.")
                 Spacer()
                 Button("Quit Barista") { NSApplication.shared.terminate(nil) }
                     .buttonStyle(.plain)

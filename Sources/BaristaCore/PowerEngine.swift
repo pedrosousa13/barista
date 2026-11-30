@@ -24,6 +24,8 @@ public struct PowerInputs: Equatable {
     /// True while inside the grace window after the last agent turn ended, so
     /// a brief lull between turns does not drop the Mac straight to sleep.
     public var graceActive: Bool
+    /// When the grace window ends, for an honest countdown. Optional.
+    public var graceUntil: Date?
     public var now: Date
 
     public init(restNow: Bool = false,
@@ -33,6 +35,7 @@ public struct PowerInputs: Equatable {
                 processHolds: [String] = [],
                 workingCount: Int = 0,
                 graceActive: Bool = false,
+                graceUntil: Date? = nil,
                 now: Date = Date()) {
         self.restNow = restNow
         self.pinnedUntil = pinnedUntil
@@ -41,6 +44,7 @@ public struct PowerInputs: Equatable {
         self.processHolds = processHolds
         self.workingCount = workingCount
         self.graceActive = graceActive
+        self.graceUntil = graceUntil
         self.now = now
     }
 }
@@ -79,7 +83,12 @@ public func decidePower(_ input: PowerInputs) -> PowerDecision {
     reasons.append(contentsOf: input.agentHolds)
     reasons.append(contentsOf: input.processHolds)
     if input.graceActive && input.agentHolds.isEmpty {
-        reasons.append("Agents just finished, Mac can sleep soon")
+        if let until = input.graceUntil {
+            let minutes = max(1, Int((until.timeIntervalSince(input.now) / 60).rounded(.up)))
+            reasons.append("Agents just finished, Mac can sleep in \(minutes) min")
+        } else {
+            reasons.append("Agents just finished, Mac can sleep soon")
+        }
     }
 
     let systemHold = pinActive || input.keepScreenOn || ruleHold || input.graceActive

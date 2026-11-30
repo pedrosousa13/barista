@@ -118,4 +118,12 @@ final class PowerEngineTests: XCTestCase {
         let d = decidePower(PowerInputs(pinnedUntil: now.addingTimeInterval(3600), now: now))
         XCTAssertEqual(d.reasons.first, "Awake for another 60 min")
     }
+
+    func testGraceCountsDownInMinutes() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let d = decidePower(PowerInputs(graceActive: true, graceUntil: now.addingTimeInterval(410), now: now))
+        XCTAssertEqual(d.reasons.first, "Agents just finished, Mac can sleep in 7 min")
+        let last = decidePower(PowerInputs(graceActive: true, graceUntil: now.addingTimeInterval(20), now: now))
+        XCTAssertEqual(last.reasons.first, "Agents just finished, Mac can sleep in 1 min")
+    }
 }
