@@ -16,3 +16,10 @@ xcuserdata/
 # macOS
 .DS_Store
 branding/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example

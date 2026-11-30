@@ -1,0 +1,13 @@
+{
+  // The barista.pedrosousa.me website: static files in site/, served by
+  // Cloudflare Workers. Deploy with `npx wrangler deploy`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "barista",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "site"
+  },
+  "routes": [
+    { "pattern": "barista.pedrosousa.me", "custom_domain": true }
+  ]
+}
