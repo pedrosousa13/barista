@@ -375,8 +375,11 @@ final class AppModelPreferenceTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
+    private let scanner = InstantScanner()
+    private let notifier = RecordingNotifier()
+
     private func makeModel() -> AppModel {
-        AppModel(scanEngine: InstantScanner(), controller: NullController(), defaults: defaults,
+        AppModel(scanEngine: scanner, controller: NullController(), notifier: notifier, defaults: defaults,
                  now: { [unowned self] in self.clock }, startsAutomatically: false)
     }
 
@@ -410,6 +413,44 @@ final class AppModelPreferenceTests: XCTestCase {
         XCTAssertNil(model.pausedUntil)
     }
 
+    private func scan(_ model: AppModel, working: Bool?, after seconds: TimeInterval) async {
+        clock = clock.addingTimeInterval(seconds)
+        if let working {
+            let process = ScannedProcess(pid: 42, ppid: 1, name: "claude", cpuNanos: 0,
+                                         startTime: clock, cwd: "/tmp/example-project")
+            scanner.output = .init(processes: [process], workingPIDs: working ? [42] : [], lastActive: [42: clock])
+        } else {
+            scanner.output = .init()
+        }
+        model.tick()
+        await model.scanTask?.value
+    }
+
+    func testNotifiesWhenALongTurnEnds() async {
+        let model = makeModel()
+        await scan(model, working: true, after: 0)
+        await scan(model, working: true, after: 90)
+        await scan(model, working: false, after: 5)
+        XCTAssertEqual(notifier.finished, [42])
+        await scan(model, working: false, after: 5)
+        XCTAssertEqual(notifier.finished, [42], "one notification per turn")
+    }
+
+    func testQuietForShortTurnsExitsAndWhenOff() async {
+        let model = makeModel()
+        await scan(model, working: true, after: 0)
+        await scan(model, working: false, after: 20)
+        await scan(model, working: true, after: 5)
+        await scan(model, working: nil, after: 120)
+        XCTAssertEqual(notifier.finished, [])
+
+        model.setNotifiesOnFinish(false)
+        XCTAssertFalse(makeModel().notifiesOnFinish)
+        await scan(model, working: true, after: 0)
+        await scan(model, working: false, after: 120)
+        XCTAssertEqual(notifier.finished, [])
+    }
+
     func testUntilResumePauseStays() {
         let model = makeModel()
         model.rest()
@@ -422,7 +463,14 @@ final class AppModelPreferenceTests: XCTestCase {
 }
 
 private final class InstantScanner: SessionScanning {
-    func run(rules: [Rule], now: Date) -> SessionScanner.Output { .init() }
+    var output = SessionScanner.Output()
+    func run(rules: [Rule], now: Date) -> SessionScanner.Output { output }
+}
+
+private final class RecordingNotifier: AgentNotifying {
+    var finished: [pid_t] = []
+    func agentFinished(_ session: AgentSession) { finished.append(session.pid) }
+    func requestPermission() {}
 }
 
 private final class NullController: PowerControlling {

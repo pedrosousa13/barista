@@ -31,10 +31,17 @@ final class AppModel: ObservableObject {
     @Published private(set) var restNow = false
     @Published private(set) var pausedUntil: Date?      // nil while paused = until you resume
     @Published private(set) var holdFailed = false      // the OS refused an assertion we wanted
+    @Published private(set) var notifiesOnFinish: Bool
 
     // Only one detached scan can access the detector at a time.
     nonisolated(unsafe) private let scanEngine: SessionScanning
     private let controller: PowerControlling
+    private let notifier: AgentNotifying
+    /// When each session started its current working stretch.
+    private var workingSince: [pid_t: Date] = [:]
+    /// A working stretch must last this long before its end is worth a
+    /// notification, so a quick reply or a sticky-window blip stays quiet.
+    private let notifyAfterWorking: TimeInterval = 60
     private let defaults: UserDefaults
     private let now: () -> Date
     private let engine = RuleEngine()
@@ -62,12 +69,15 @@ final class AppModel: ObservableObject {
 
     init(scanEngine: SessionScanning = SessionScanner(),
          controller: PowerControlling = AssertionController(),
+         notifier: AgentNotifying = SystemNotifier(),
          defaults: UserDefaults = .standard,
          now: @escaping () -> Date = Date.init,
          startsAutomatically: Bool = true) {
         self.scanEngine = scanEngine
         self.controller = controller
+        self.notifier = notifier
         self.defaults = defaults
+        self.notifiesOnFinish = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
         self.now = now
         self.ledger = Self.loadLedger(defaults: defaults)
         let disabled = Set(defaults.stringArray(forKey: Self.disabledRulesKey) ?? [])
@@ -77,6 +87,7 @@ final class AppModel: ObservableObject {
             return rule
         }
         guard startsAutomatically else { return }
+        if notifiesOnFinish && !DemoMode.enabled { notifier.requestPermission() }
         scansAutomatically = true
         tick()
         scheduleTimer()
@@ -142,16 +153,13 @@ final class AppModel: ObservableObject {
 
     /// Bring forward the app a session runs in, else show its folder.
     func reveal(_ session: AgentSession) {
-        if let path = session.hostBundlePath {
-            let url = URL(fileURLWithPath: path)
-            if let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL == url }) {
-                running.activate()
-            } else {
-                NSWorkspace.shared.openApplication(at: url, configuration: .init())
-            }
-        } else if !session.folder.isEmpty {
-            NSWorkspace.shared.open(URL(fileURLWithPath: session.folder, isDirectory: true))
-        }
+        SessionOpener.open(hostBundlePath: session.hostBundlePath, folder: session.folder)
+    }
+
+    func setNotifiesOnFinish(_ on: Bool) {
+        notifiesOnFinish = on
+        defaults.set(on, forKey: Self.notifyKey)
+        if on { notifier.requestPermission() }
     }
 
     func setRule(id: String, enabled: Bool) {
@@ -217,6 +225,7 @@ final class AppModel: ObservableObject {
             newSessions[index].account = details?.account
             newSessions[index].activity = details?.activity
         }
+        noticeFinishedSessions(newSessions, now: now)
         // Publish only real changes, so an unchanged scan does not redraw the popover.
         if newSessions != sessions { sessions = newSessions }
         if result.runningBatchRuleIDs != runningBatchRuleIDs { runningBatchRuleIDs = result.runningBatchRuleIDs }
@@ -237,6 +246,21 @@ final class AppModel: ObservableObject {
         if failed != holdFailed { holdFailed = failed }
         scheduleTimer()
         recordLedger(held: controller.holdsSystem)
+    }
+
+    /// Notify when a session that worked for at least a minute turns to
+    /// waiting. A session that exits is not reported.
+    private func noticeFinishedSessions(_ sessions: [AgentSession], now: Date) {
+        var next: [pid_t: Date] = [:]
+        for session in sessions {
+            if session.isWorking {
+                next[session.pid] = workingSince[session.pid] ?? now
+            } else if let since = workingSince[session.pid], now.timeIntervalSince(since) >= notifyAfterWorking,
+                      notifiesOnFinish, !restNow {
+                notifier.agentFinished(session)
+            }
+        }
+        workingSince = next
     }
 
     // MARK: - Derived UI state
@@ -300,6 +324,7 @@ final class AppModel: ObservableObject {
     /// Rule switches are preferences and survive a relaunch. Holds (timers,
     /// the screen switch, Pause) are not saved, so a login never starts one.
     private static let disabledRulesKey = "disabledRuleIDs"
+    private static let notifyKey = "notifyOnFinish"
 
     /// One honest, falsifiable line: how long Barista actually held the Mac
     /// awake over the trailing day, and how often it let go. Hidden until an

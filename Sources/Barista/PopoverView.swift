@@ -241,6 +241,7 @@ struct PopoverView: View {
             }
             screenOnRow
             if !DemoMode.isScreenshotRun {
+                notifyRow
                 openAtLoginRow
             }
             HStack {
@@ -345,6 +346,21 @@ struct PopoverView: View {
         }
         .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
         .help("Start Barista when you log in to your Mac.")
+    }
+
+    private var notifyRow: some View {
+        HStack(spacing: 7) {
+            Toggle(isOn: Binding(
+                get: { model.notifiesOnFinish },
+                set: { model.setNotifiesOnFinish($0) }
+            )) {
+                Text("Notify when an agent finishes")
+                    .font(.system(size: 11.5))
+            }
+            .toggleStyle(.checkbox)
+            Spacer()
+        }
+        .help("A notification when an agent that worked for at least a minute starts waiting for you. Click it to open the agent's app.")
     }
 
     private func setOpensAtLogin(_ on: Bool) {
