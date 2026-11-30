@@ -11,6 +11,7 @@ final class SessionScanner: SessionScanning {
     struct Details: Equatable {
         var title: String?
         var host: String?
+        var hostBundlePath: String?
         var account: String?
         var activity: String?
     }
@@ -116,8 +117,10 @@ final class SessionScanner: SessionScanning {
         let byPID = Dictionary(processes.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
         for process in processes where isAgentProcess(process) {
             let info = claudeSessions[process.pid]
+            let hostPath = Self.hostAppPath(of: process, in: byPID)
             let detail = Details(title: info?.name,
-                                 host: Self.hostApp(of: process, in: byPID) ?? info?.hostName,
+                                 host: hostPath.map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension } ?? info?.hostName,
+                                 hostBundlePath: hostPath,
                                  account: accounts[process.pid],
                                  activity: jobs[process.pid].map(Self.activityLabel))
             if detail != Details() { details[process.pid] = detail }
@@ -165,12 +168,17 @@ final class SessionScanner: SessionScanning {
     /// "Visual Studio Code", not its nested helper app). Nil for daemons and
     /// unreadable chains.
     static func hostApp(of process: ScannedProcess, in byPID: [pid_t: ScannedProcess]) -> String? {
+        hostAppPath(of: process, in: byPID).map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension }
+    }
+
+    /// The outermost app bundle path above the process
+    /// ("/Applications/T3 Code.app"), for bringing that app forward.
+    static func hostAppPath(of process: ScannedProcess, in byPID: [pid_t: ScannedProcess]) -> String? {
         var pid = process.ppid
         for _ in 0..<32 where pid > 1 {
             guard let ancestor = byPID[pid] else { return nil }
             if let range = ancestor.path.range(of: ".app/") {
-                let bundlePath = String(ancestor.path[..<range.lowerBound])
-                return (bundlePath as NSString).lastPathComponent
+                return String(ancestor.path[..<range.lowerBound]) + ".app"
             }
             pid = ancestor.ppid
         }

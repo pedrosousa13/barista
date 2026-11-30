@@ -123,4 +123,10 @@ final class RuleEngineTests: XCTestCase {
         XCTAssertTrue(sessions.first?.isWorking ?? false)
         XCTAssertEqual(sessions.first?.displayName, "Claude Code")
     }
+
+    func testInstalledPresetsFollowTheirSessionFolders() {
+        let home = NSHomeDirectory()
+        let installed = AgentPresets.installed { $0 == home + "/.claude/projects" || $0 == home + "/.codex/sessions" }
+        XCTAssertEqual(installed.map(\.id), ["claude", "codex"])
+    }
 }

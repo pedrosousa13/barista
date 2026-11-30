@@ -93,7 +93,9 @@ struct PopoverView: View {
     private var visibleRules: [Rule] {
         model.rules.filter { rule in
             switch rule.kind {
-            case .whileAgentWorking: return true
+            case .whileAgentWorking:
+                return model.installedAgentRuleIDs.contains(rule.id)
+                    || model.sessions.contains { $0.ruleID == rule.id }
             case .whileProcessRuns: return model.runningBatchRuleIDs.contains(rule.id)
             }
         }
@@ -183,7 +185,10 @@ struct PopoverView: View {
         .padding(.trailing, 14)
         .padding(.vertical, 3)
         .opacity(session.isWorking ? 1 : 0.65)
-        .help(session.shortFolder)   // full path on hover
+        .contentShape(Rectangle())
+        .onTapGesture { model.reveal(session) }
+        .help(session.host.map { "Click to open \($0). \(session.shortFolder)" }
+              ?? "Click to show \(session.shortFolder) in Finder")
     }
 
     /// Thread title when the agent or its app reports one, else the folder.

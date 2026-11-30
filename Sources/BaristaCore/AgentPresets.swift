@@ -32,6 +32,11 @@ public enum AgentPresets {
         AgentPreset(id: "opencode", displayName: "opencode",   processName: "opencode", sessionDir: "~/.local/share/opencode", tier: 1),
     ]
 
+    /// Presets whose session folder exists, so the tool has run on this Mac.
+    public static func installed(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [AgentPreset] {
+        tier1.filter { preset in preset.sessionDir.map(fileExists) ?? false }
+    }
+
     /// Fast lookup by exact process name.
     public static func preset(forProcess name: String) -> AgentPreset? {
         tier1.first { $0.processName == name }

@@ -17,6 +17,8 @@ public struct AgentSession: Identifiable, Equatable {
     public var title: String?
     /// App that launched the session ("T3 Code"), if known.
     public var host: String?
+    /// That app's bundle path, for bringing it forward on click.
+    public var hostBundlePath: String?
     /// Agent account when not the default one ("personal"), if known.
     public var account: String?
     /// What the session is running right now ("xcodebuild running"), if known.

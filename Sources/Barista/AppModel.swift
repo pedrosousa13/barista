@@ -18,6 +18,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var runningBatchRuleIDs: [String] = []
     @Published private(set) var ledger: HoldLedger
     @Published var rules: [Rule] = Rule.defaults()
+    /// Agent rules whose tool is on this Mac. Others stay hidden until a
+    /// session shows up. Read once at launch.
+    let installedAgentRuleIDs: Set<String> = DemoMode.enabled
+        ? Set(AgentPresets.tier1.map { "agent." + $0.id })
+        : Set(AgentPresets.installed().map { "agent." + $0.id })
 
     // User intent.
     @Published private(set) var keepScreenOn = false
@@ -135,6 +140,20 @@ final class AppModel: ObservableObject {
         tick()
     }
 
+    /// Bring forward the app a session runs in, else show its folder.
+    func reveal(_ session: AgentSession) {
+        if let path = session.hostBundlePath {
+            let url = URL(fileURLWithPath: path)
+            if let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL == url }) {
+                running.activate()
+            } else {
+                NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            }
+        } else if !session.folder.isEmpty {
+            NSWorkspace.shared.open(URL(fileURLWithPath: session.folder, isDirectory: true))
+        }
+    }
+
     func setRule(id: String, enabled: Bool) {
         guard let index = rules.firstIndex(where: { $0.id == id }) else { return }
         rules[index].enabled = enabled
@@ -194,6 +213,7 @@ final class AppModel: ObservableObject {
             let details = latestScan.details[newSessions[index].pid]
             newSessions[index].title = details?.title
             newSessions[index].host = details?.host
+            newSessions[index].hostBundlePath = details?.hostBundlePath
             newSessions[index].account = details?.account
             newSessions[index].activity = details?.activity
         }

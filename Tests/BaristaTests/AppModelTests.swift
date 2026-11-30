@@ -298,6 +298,7 @@ final class SessionScannerHelperTests: XCTestCase {
         let vscodeAgent = proc(21, 20, "/usr/local/bin/claude")
         var withHelper = byPID; withHelper[20] = helper; withHelper[21] = vscodeAgent
         XCTAssertEqual(SessionScanner.hostApp(of: vscodeAgent, in: withHelper), "Visual Studio Code")
+        XCTAssertEqual(SessionScanner.hostAppPath(of: vscodeAgent, in: withHelper), "/Applications/Visual Studio Code.app")
     }
 
     func testLabelsClaudeAccounts() {
