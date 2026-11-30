@@ -2,6 +2,8 @@
 
 Keeps your Mac awake while your AI coding agents work. Lets it sleep once they are all waiting on you.
 
+Website: [barista.pedrosousa.me](https://barista.pedrosousa.me)
+
 <p align="center"><img src="assets/hero.png" width="520" alt="Barista popover: agent sessions marked working or waiting, keep-awake controls below"></p>
 
 You start Claude Code in one terminal and Codex in another, then walk away. If the Mac sleeps, the agents stall. If you run `caffeinate`, the Mac stays up all night after they finish. Barista holds the Mac awake only while an agent is working, and lets go ten minutes after the last one stops.

@@ -9,7 +9,7 @@ cask "barista" do
   url "https://github.com/pedrosousa13/barista/releases/download/v#{version}/Barista-#{version}-arm64-mac.zip"
   name "Barista"
   desc "Prevents the system from sleeping while AI coding agents are working"
-  homepage "https://github.com/pedrosousa13/barista"
+  homepage "https://barista.pedrosousa.me"
 
   livecheck do
     url :url
