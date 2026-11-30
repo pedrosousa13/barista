@@ -281,6 +281,12 @@ struct PopoverView: View {
                 openAtLoginRow
             }
             HStack {
+                if DemoMode.isScreenshotRun {
+                    // ImageRenderer cannot draw a Menu.
+                    Text("Pause Barista")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                } else {
                 Menu {
                     Button("For 30 minutes") { model.rest(minutes: 30) }
                     Button("For 1 hour") { model.rest(minutes: 60) }
@@ -297,6 +303,7 @@ struct PopoverView: View {
                 .fixedSize()
                 .foregroundStyle(.secondary)
                 .help("Stop keeping the Mac awake for an hour; the arrow has other lengths. The Mac sleeps on its normal schedule, then Barista resumes.")
+                }
                 Spacer()
                 Button("Quit Barista") { NSApplication.shared.terminate(nil) }
                     .buttonStyle(.plain)
