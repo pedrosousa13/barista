@@ -99,20 +99,3 @@ struct DemoCheckbox: View {
         }
     }
 }
-
-/// Pure-SwiftUI stand-in for the switch toggle, only for screenshot renders.
-struct DemoSwitch: View {
-    let on: Bool
-    let tint: Color
-
-    var body: some View {
-        ZStack(alignment: on ? .trailing : .leading) {
-            Capsule().fill(on ? tint : Color.secondary.opacity(0.35))
-                .frame(width: 30, height: 18)
-            Circle().fill(.white)
-                .frame(width: 15, height: 15)
-                .padding(1.5)
-                .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
-        }
-    }
-}

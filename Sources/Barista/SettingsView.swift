@@ -1,0 +1,109 @@
+import SwiftUI
+import ServiceManagement
+import BaristaCore
+
+/// Barista's settings window: preferences that do not change while you
+/// work, kept out of the popover.
+struct SettingsView: View {
+    static let windowID = "settings"
+
+    @EnvironmentObject private var model: AppModel
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Form {
+            Section("General") {
+                Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: setOpensAtLogin))
+                Toggle(isOn: Binding(get: { model.notifiesOnFinish }, set: model.setNotifiesOnFinish)) {
+                    Text("Notify when an agent finishes")
+                    Text("After an agent works for at least a minute and starts waiting for you.")
+                }
+            }
+
+            Section("Menu bar icon") {
+                HStack(spacing: 10) {
+                    ForEach(GlyphStyle.allCases) { style in
+                        glyphTile(style)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section {
+                ForEach(model.rules) { rule in
+                    Toggle(isOn: Binding(get: { rule.enabled }, set: { model.setRule(id: rule.id, enabled: $0) })) {
+                        Text(rule.displayName)
+                        Text(agentNote(rule))
+                    }
+                }
+            } header: {
+                Text("Agents")
+            } footer: {
+                Text("Barista keeps the Mac awake while a switched-on agent is working.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
+    }
+
+    /// A large, clickable preview of one menu bar glyph.
+    private func glyphTile(_ style: GlyphStyle) -> some View {
+        let selected = model.glyphStyle == style
+        return Button {
+            model.setGlyphStyle(style)
+        } label: {
+            VStack(spacing: 6) {
+                Group {
+                    if let image = GlyphRenderer.image(style, .active) {
+                        Image(nsImage: image)
+                    } else {
+                        Image(systemName: "cup.and.saucer.fill").font(.system(size: 15))
+                    }
+                }
+                .frame(width: 44, height: 32)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.06)))
+                Text(style.displayName)
+                    .font(.system(size: 10.5))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 10).fill(selected ? Color.accentColor.opacity(0.14) : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(style.displayName))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func agentNote(_ rule: Rule) -> String {
+        switch rule.kind {
+        case .whileAgentWorking:
+            let running = model.sessions.filter { $0.ruleID == rule.id }.count
+            if running > 0 { return "\(running) session\(running == 1 ? "" : "s") running" }
+            return model.installedAgentRuleIDs.contains(rule.id) ? "Installed" : "Not found on this Mac"
+        case .whileProcessRuns:
+            return "Holds while \(rule.pattern) runs"
+        }
+    }
+
+    /// Backed by the system Login Items list, so it stays in step with
+    /// System Settings > General > Login Items.
+    private func setOpensAtLogin(_ on: Bool) {
+        do {
+            if on {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            NSLog("Barista: could not change open at login: \(error)")
+        }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}

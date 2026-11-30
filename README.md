@@ -17,8 +17,8 @@ It needs no password, no root, and no hooks in your agents. It reads the process
 - Pause for 30 minutes, an hour, 2 hours, or until you resume.
 - A list of other apps holding the Mac awake, like a stray `caffeinate` or an Xcode test run.
 - On battery at 20% or less, Barista drops every hold until you plug in.
-- Open at login.
-- Links for scripts: `open -g "barista://hold?minutes=60"`. Also `hold`, `release`, `pause?minutes=30`, `resume`, and `screen?on=1`.
+- A Settings window (gear button or ⌘,) for Open at login, notifications, the menu bar icon and which agents to watch.
+- Links for scripts: `open -g "barista://hold?minutes=60"`. Also `hold`, `release`, `pause?minutes=30`, `resume`, `screen?on=1`, and `settings`.
 - A daily line that says how long it kept the Mac awake and how often it let go.
 
 Claude Code and Codex CLI get transcript-based detection. Gemini CLI, Copilot CLI and opencode are detected by CPU use. Rows only show for agents installed on your Mac.

@@ -17,6 +17,13 @@ struct BaristaApp: App {
             MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.window)
+
+        Window("Barista Settings", id: SettingsView.windowID) {
+            SettingsView()
+                .environmentObject(model)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
     }
 }
 
@@ -56,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// mid-turn.
 struct MenuBarLabel: View {
     @ObservedObject var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(spacing: 3) {
@@ -69,6 +77,10 @@ struct MenuBarLabel: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .baristaOpenSettings)) { _ in
+            openWindow(id: SettingsView.windowID)
+            NSApp.activate(ignoringOtherApps: true)
         }
     }
 }

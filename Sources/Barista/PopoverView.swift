@@ -1,17 +1,12 @@
 import SwiftUI
 import AppKit
-import ServiceManagement
 import BaristaCore
 
 /// The popover shown when the menu bar cup is clicked. Header verdict, the
 /// rules and the sessions they cover, then the "right now" intent chips.
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
-    // Collapsed sections, remembered between opens.
-    @AppStorage("popover.settingsOpen") private var settingsOpen = false
-    @AppStorage("popover.idleAgentsOpen") private var idleAgentsOpen = false
-    @AppStorage("popover.otherHoldsOpen") private var otherHoldsOpen = false
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @Environment(\.openWindow) private var openWindow
 
     private let accent = Color(red: 0.706, green: 0.388, blue: 0.184) // #B4632F
 
@@ -95,32 +90,28 @@ struct PopoverView: View {
     /// and the per-rule cap already bounds the height.
     private let maxSessionsShown = 5
 
-    /// Agent rules are standing workflows and always show. Batch rules
-    /// (ffmpeg and friends) are transient: their row appears only while the
-    /// process actually exists, so the default list never carries dead rows
-    /// for tools you are not running.
+    /// The popover shows what is running now: agents with a session and
+    /// batch tools whose process exists. Switching agents on and off lives in
+    /// Settings.
     private var visibleRules: [Rule] {
         model.rules.filter { rule in
             switch rule.kind {
-            case .whileAgentWorking:
-                return model.installedAgentRuleIDs.contains(rule.id)
-                    || model.sessions.contains { $0.ruleID == rule.id }
+            case .whileAgentWorking: return model.sessions.contains { $0.ruleID == rule.id }
             case .whileProcessRuns: return model.runningBatchRuleIDs.contains(rule.id)
             }
         }
     }
 
-    /// Agents with no session right now fold into one row, so the list shows
-    /// what is running and not every tool you have installed.
-    private var idleAgentRules: [Rule] {
-        visibleRules.filter { rule in
-            rule.kind == .whileAgentWorking && !model.sessions.contains { $0.ruleID == rule.id }
-        }
-    }
-
     private var rulesAndSessions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(visibleRules.filter { !idleAgentRules.contains($0) }) { rule in
+            if visibleRules.isEmpty {
+                Text("No agents running. The Mac sleeps on its normal schedule.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+            }
+            ForEach(visibleRules) { rule in
                 ruleRow(rule)
                 let ruleSessions = model.sessions.filter { $0.ruleID == rule.id }
                 ForEach(ruleSessions.prefix(maxSessionsShown)) { session in
@@ -131,16 +122,6 @@ struct PopoverView: View {
                             hiddenWorking: ruleSessions.dropFirst(maxSessionsShown).filter(\.isWorking).count)
                 }
             }
-            let idle = idleAgentRules
-            if !idle.isEmpty {
-                CollapsibleHeader(title: idle.count == visibleRules.count ? "\(idle.count) agents" : "\(idle.count) more agent\(idle.count == 1 ? "" : "s")",
-                                  detail: "no sessions running", isOpen: $idleAgentsOpen)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 5)
-                if idleAgentsOpen {
-                    ForEach(idle) { rule in ruleRow(rule) }
-                }
-            }
         }
         .padding(.vertical, 4)
     }
@@ -149,28 +130,27 @@ struct PopoverView: View {
     /// answer even when Barista is paused.
     private var otherHoldsSection: some View {
         VStack(alignment: .leading, spacing: 2) {
-            CollapsibleHeader(title: "Also keeping the Mac awake",
-                              detail: Self.holdNames(model.otherHolds), isOpen: $otherHoldsOpen)
-            if otherHoldsOpen {
-                ForEach(model.otherHolds.prefix(4)) { hold in
-                    HStack(spacing: 4) {
-                        Text(hold.process)
-                            .font(.system(size: 11.5, weight: .medium))
-                        Text([hold.onBehalfOf.map { "for \($0)" }, hold.name, hold.keepsDisplayOn ? "screen on" : nil]
-                            .compactMap { $0 }.joined(separator: " · "))
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Spacer(minLength: 0)
-                    }
-                    .help("pid \(hold.pid): \(hold.name)")
-                }
-                if model.otherHolds.count > 4 {
-                    Text("+ \(model.otherHolds.count - 4) more")
+            Text("Also keeping the Mac awake")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+            ForEach(model.otherHolds.prefix(3)) { hold in
+                HStack(spacing: 4) {
+                    Text(hold.process)
+                        .font(.system(size: 11.5, weight: .medium))
+                    Text([hold.onBehalfOf.map { "for \($0)" }, hold.name, hold.keepsDisplayOn ? "screen on" : nil]
+                        .compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 0)
                 }
+                .help("pid \(hold.pid): \(hold.name)")
+            }
+            if model.otherHolds.count > 3 {
+                Text("+ \(model.otherHolds.count - 3) more")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 14)
@@ -193,19 +173,6 @@ struct PopoverView: View {
 
     private func ruleRow(_ rule: Rule) -> some View {
         HStack(spacing: 8) {
-            if DemoMode.isScreenshotRun {
-                DemoSwitch(on: rule.enabled, tint: accent)
-            } else {
-                Toggle("", isOn: Binding(
-                    get: { rule.enabled },
-                    set: { model.setRule(id: rule.id, enabled: $0) }
-                ))
-                .toggleStyle(.switch)
-                .labelsHidden()
-                .tint(accent)
-                .scaleEffect(0.8)
-            }
-
             VStack(alignment: .leading, spacing: 1) {
                 Text(rule.displayName)
                     .font(.system(size: 12.5, weight: .semibold))
@@ -299,17 +266,7 @@ struct PopoverView: View {
                 moreChip
             }
             screenOnRow
-            CollapsibleHeader(title: "Settings", detail: nil, isOpen: $settingsOpen)
-                .padding(.top, 4)
-            if settingsOpen && !DemoMode.isScreenshotRun {
-                VStack(alignment: .leading, spacing: 3) {
-                    notifyRow
-                    openAtLoginRow
-                    glyphRow
-                }
-                .padding(.leading, 14)
-            }
-            HStack {
+            HStack(spacing: 4) {
                 if DemoMode.isScreenshotRun {
                     // ImageRenderer cannot draw a Menu.
                     Text("Pause Barista")
@@ -334,12 +291,17 @@ struct PopoverView: View {
                 .help("Stop keeping the Mac awake for an hour; the arrow has other lengths. The Mac sleeps on its normal schedule, then Barista resumes.")
                 }
                 Spacer()
-                Button("Quit Barista") { NSApplication.shared.terminate(nil) }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                footerButton("Settings…", systemImage: "gearshape") {
+                    openWindow(id: SettingsView.windowID)
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .keyboardShortcut(",", modifiers: .command)
+                .help("Open Barista settings (⌘,)")
+                footerButton("Quit", systemImage: "power") { NSApplication.shared.terminate(nil) }
+                    .keyboardShortcut("q", modifiers: .command)
+                    .help("Quit Barista (⌘Q)")
             }
-            .padding(.top, 2)
+            .padding(.top, 4)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
@@ -402,83 +364,6 @@ struct PopoverView: View {
         .help("The screen stays lit while anything holds the Mac awake. Without this, the screen can dim and lock while the Mac works underneath.")
     }
 
-    /// Backed by the system Login Items list, so it stays in step with
-    /// System Settings > General > Login Items.
-    private var openAtLoginRow: some View {
-        HStack(spacing: 7) {
-            Toggle(isOn: Binding(
-                get: { opensAtLogin },
-                set: { setOpensAtLogin($0) }
-            )) {
-                Text("Open at login")
-                    .font(.system(size: 11.5))
-            }
-            .toggleStyle(.checkbox)
-            Spacer()
-        }
-        .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
-        .help("Start Barista when you log in to your Mac.")
-    }
-
-    private var glyphRow: some View {
-        HStack(spacing: 7) {
-            Text("Menu bar icon")
-                .font(.system(size: 11.5))
-            Menu {
-                ForEach(GlyphStyle.allCases) { style in
-                    Button {
-                        model.setGlyphStyle(style)
-                    } label: {
-                        Label {
-                            Text(style.displayName)
-                        } icon: {
-                            if let image = GlyphRenderer.image(style, .active) {
-                                Image(nsImage: image)
-                            } else {
-                                Image(systemName: "cup.and.saucer.fill")
-                            }
-                        }
-                    }
-                }
-            } label: {
-                Text(model.glyphStyle.displayName)
-                    .font(.system(size: 11.5))
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            Spacer()
-        }
-        .help("Pick the glyph Barista shows in the menu bar.")
-    }
-
-    private var notifyRow: some View {
-        HStack(spacing: 7) {
-            Toggle(isOn: Binding(
-                get: { model.notifiesOnFinish },
-                set: { model.setNotifiesOnFinish($0) }
-            )) {
-                Text("Notify when an agent finishes")
-                    .font(.system(size: 11.5))
-            }
-            .toggleStyle(.checkbox)
-            Spacer()
-        }
-        .help("A notification when an agent that worked for at least a minute starts waiting for you. Click it to open the agent's app.")
-    }
-
-    private func setOpensAtLogin(_ on: Bool) {
-        do {
-            if on {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            NSLog("Barista: could not change open at login: \(error)")
-        }
-        opensAtLogin = SMAppService.mainApp.status == .enabled
-    }
-
     private var menuPinActive: Bool {
         if isInfinitePin() { return true }
         if let minutes = model.pinnedMinutes { return Self.menuPins.contains(minutes) }
@@ -520,6 +405,19 @@ struct PopoverView: View {
 
     // MARK: - Bits
 
+    /// A footer action with a full-height click target, not just its text.
+    private func footerButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.system(size: 11.5))
+                .padding(.horizontal, 8)
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+    }
+
     private func chip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -531,14 +429,6 @@ struct PopoverView: View {
         .background(active ? accent.opacity(0.16) : Color.secondary.opacity(0.1))
         .foregroundStyle(active ? accent : Color.primary)
         .clipShape(RoundedRectangle(cornerRadius: 7))
-    }
-
-    /// "caffeinate, xcodebuild + 1" for the collapsed other-holds row.
-    static func holdNames(_ holds: [OtherHold]) -> String {
-        var names: [String] = []
-        for hold in holds where !names.contains(hold.process) { names.append(hold.process) }
-        let shown = names.prefix(2).joined(separator: ", ")
-        return names.count > 2 ? "\(shown) + \(names.count - 2)" : shown
     }
 
     private func ruleSubtitle(_ rule: Rule) -> String {
@@ -557,38 +447,5 @@ struct PopoverView: View {
 
     private func isInfinitePin() -> Bool {
         model.pinnedUntil == .distantFuture
-    }
-}
-
-/// A section header that opens and closes the rows under it.
-struct CollapsibleHeader: View {
-    let title: String
-    let detail: String?
-    @Binding var isOpen: Bool
-
-    var body: some View {
-        Button {
-            withAnimation(.easeOut(duration: 0.15)) { isOpen.toggle() }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .frame(width: 10)
-                Text(title)
-                    .font(.system(size: 11, weight: .medium))
-                if let detail, !detail.isEmpty {
-                    Text(detail)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(isOpen ? "Hide \(title)" : "Show \(title)"))
     }
 }

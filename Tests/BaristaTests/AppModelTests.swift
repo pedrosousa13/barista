@@ -522,6 +522,7 @@ final class URLCommandTests: XCTestCase {
         XCTAssertEqual(parse("barista://resume"), .resume)
         XCTAssertEqual(parse("barista://screen?on=1"), .screen(on: true))
         XCTAssertEqual(parse("barista://screen?on=off"), .screen(on: false))
+        XCTAssertEqual(parse("barista://settings"), .settings)
     }
 
     func testRejectsBadInput() {
