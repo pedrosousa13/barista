@@ -1,5 +1,5 @@
 import XCTest
-@testable import CremaCore
+@testable import BaristaCore
 
 /// Integration tests against the live process table.
 final class ProcessScannerTests: XCTestCase {

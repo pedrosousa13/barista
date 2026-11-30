@@ -1,18 +1,18 @@
 import AppKit
 import SwiftUI
-import CremaCore
+import BaristaCore
 
-/// Marketing screenshot mode. CREMA_DEMO=1 replaces the live scan with
+/// Marketing screenshot mode. BARISTA_DEMO=1 replaces the live scan with
 /// realistic hypothetical sessions (never real folder names, see the repo
-/// convention on demo assets); CREMA_SCREENSHOT=/path.png additionally renders
+/// convention on demo assets); BARISTA_SCREENSHOT=/path.png additionally renders
 /// the popover to a 2x PNG and quits. Real UI code, synthetic data.
 enum DemoMode {
     static var enabled: Bool {
-        ProcessInfo.processInfo.environment["CREMA_DEMO"] == "1"
+        ProcessInfo.processInfo.environment["BARISTA_DEMO"] == "1"
     }
 
     static var screenshotPath: String? {
-        ProcessInfo.processInfo.environment["CREMA_SCREENSHOT"]
+        ProcessInfo.processInfo.environment["BARISTA_SCREENSHOT"]
     }
 
     /// True while producing the marketing PNG. PopoverView swaps the
@@ -71,7 +71,7 @@ enum DemoMode {
         guard let tiff = renderer.nsImage?.tiffRepresentation,
               let rep = NSBitmapImageRep(data: tiff),
               let png = rep.representation(using: .png, properties: [:]) else {
-            NSLog("Crema screenshot render failed")
+            NSLog("Barista screenshot render failed")
             return
         }
         try? png.write(to: URL(fileURLWithPath: path))

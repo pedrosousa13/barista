@@ -1,10 +1,10 @@
 import XCTest
-@testable import CremaCore
+@testable import BaristaCore
 
 final class SessionActivityProbeTests: XCTestCase {
 
     func testFindsNewestTranscriptForClaudeCwd() throws {
-        let root = NSTemporaryDirectory() + "crema-probe-\(getpid())"
+        let root = NSTemporaryDirectory() + "barista-probe-\(getpid())"
         let cwd = "/Users/test/some/project"
         let encoded = cwd.replacingOccurrences(of: "/", with: "-")
         let dir = root + "/" + encoded
@@ -37,7 +37,7 @@ final class SessionActivityProbeTests: XCTestCase {
     }
 
     func testFindsTranscriptForDottedCwd() throws {
-        let root = NSTemporaryDirectory() + "crema-probe-dot-\(getpid())"
+        let root = NSTemporaryDirectory() + "barista-probe-dot-\(getpid())"
         let dir = root + "/-Users-test--t3-proj"
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: root) }
@@ -56,17 +56,17 @@ final class SessionActivityProbeTests: XCTestCase {
     }
 
     func testReadsClaudeSessionFile() throws {
-        let root = NSTemporaryDirectory() + "crema-sessions-\(getpid())"
+        let root = NSTemporaryDirectory() + "barista-sessions-\(getpid())"
         try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: root) }
         let start = Date(timeIntervalSince1970: 1_795_000_000)
-        let json = #"{"pid":4242,"sessionId":"s1","name":"Crema Agents","status":"busy","entrypoint":"t3-code","cwd":"/p","startedAt":1795000000500}"#
+        let json = #"{"pid":4242,"sessionId":"s1","name":"Barista Agents","status":"busy","entrypoint":"t3-code","cwd":"/p","startedAt":1795000000500}"#
         try json.write(toFile: root + "/4242.json", atomically: true, encoding: .utf8)
 
         let probe = SessionActivityProbe(projectsRoot: root, sessionsRoot: root)
         let info = try XCTUnwrap(probe.claudeSession(pid: 4242, processStart: start))
         XCTAssertEqual(info.sessionID, "s1")
-        XCTAssertEqual(info.name, "Crema Agents")
+        XCTAssertEqual(info.name, "Barista Agents")
         XCTAssertEqual(info.isBusy, true)
         XCTAssertEqual(info.hostName, "T3 Code")
         XCTAssertEqual(info.cwd, "/p")
@@ -74,7 +74,7 @@ final class SessionActivityProbeTests: XCTestCase {
     }
 
     func testIgnoresSessionFileFromEarlierProcessWithSamePID() throws {
-        let root = NSTemporaryDirectory() + "crema-sessions-stale-\(getpid())"
+        let root = NSTemporaryDirectory() + "barista-sessions-stale-\(getpid())"
         try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: root) }
         try #"{"pid":7,"status":"busy","startedAt":1795000000000}"#

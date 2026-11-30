@@ -1,26 +1,29 @@
 #!/usr/bin/env bash
-# Build, sign, notarize, and staple Crema.app into a distributable zip.
+# Build, sign, notarize, and staple Barista.app into a distributable zip.
 #
 # Usage:
 #   scripts/release.sh sign-only   # build + sign + verify (no Apple round trip)
 #   scripts/release.sh             # full: sign + notarize + staple + zip
 #
 # One-time notarization setup (stores an app-specific password in the keychain):
-#   xcrun notarytool store-credentials crema-notary \
-#     --apple-id "you@example.com" --team-id GHS356Z2GX --password "app-specific-pw"
+#   xcrun notarytool store-credentials barista-notary \
+#     --apple-id "you@example.com" --team-id YOURTEAMID --password "app-specific-pw"
 #
-# Overridable via env: CREMA_SIGN_IDENTITY, CREMA_NOTARY_PROFILE.
+# Overridable via env: BARISTA_SIGN_IDENTITY, BARISTA_NOTARY_PROFILE.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MODE="${1:-full}"
-APP="Crema.app"
-IDENTITY="${CREMA_SIGN_IDENTITY:-Developer ID Application: Karan Bansal (GHS356Z2GX)}"
-PROFILE="${CREMA_NOTARY_PROFILE:-crema-notary}"
+APP="Barista.app"
+# Default: the first "Developer ID Application" identity in the keychain, by
+# SHA-1 hash, so duplicate certificates with the same name still resolve.
+IDENTITY="${BARISTA_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Developer ID Application/ {print $2; exit}')}"
+[ -n "$IDENTITY" ] || { echo "No Developer ID Application identity found" >&2; exit 1; }
+PROFILE="${BARISTA_NOTARY_PROFILE:-barista-notary}"
 ENTITLEMENTS="assets/entitlements.plist"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
-ZIP="Crema-${VERSION}-arm64-mac.zip"
+ZIP="Barista-${VERSION}-arm64-mac.zip"
 
 echo "==> Building release bundle ($VERSION)"
 make app >/dev/null
@@ -28,7 +31,7 @@ make app >/dev/null
 echo "==> Signing with hardened runtime"
 # Sign the inner binary first, then the bundle.
 codesign --force --options runtime --timestamp \
-  --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP/Contents/MacOS/crema"
+  --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP/Contents/MacOS/barista"
 codesign --force --options runtime --timestamp \
   --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
@@ -63,5 +66,5 @@ echo "artifact: $ZIP"
 echo "version:  $VERSION"
 echo "sha256:   $(shasum -a 256 "$ZIP" | awk '{print $1}')"
 echo
-echo "Next: gh release create v${VERSION} ${ZIP} --title \"Crema ${VERSION}\" --notes ..."
-echo "Then update the sha256 and version in the karanb192/tap crema cask."
+echo "Next: gh release create v${VERSION} ${ZIP} --title \"Barista ${VERSION}\" --notes ..."
+echo "Then update the sha256 and version in Casks/barista.rb in pedrosousa13/homebrew-tap."

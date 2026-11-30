@@ -2,28 +2,28 @@
 import PackageDescription
 
 let package = Package(
-    name: "Crema",
+    name: "Barista",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "crema", targets: ["Crema"]),
-        .library(name: "CremaCore", targets: ["CremaCore"]),
+        .executable(name: "barista", targets: ["Barista"]),
+        .library(name: "BaristaCore", targets: ["BaristaCore"]),
     ],
     targets: [
         // Pure engine: power assertions, process scanning, turn detection,
         // rules, and the power-decision function. No SwiftUI, fully testable.
-        .target(name: "CremaCore"),
-        // The menu bar app. Thin SwiftUI layer over CremaCore.
+        .target(name: "BaristaCore"),
+        // The menu bar app. Thin SwiftUI layer over BaristaCore.
         .executableTarget(
-            name: "Crema",
-            dependencies: ["CremaCore"]
+            name: "Barista",
+            dependencies: ["BaristaCore"]
         ),
         .testTarget(
-            name: "CremaCoreTests",
-            dependencies: ["CremaCore"]
+            name: "BaristaCoreTests",
+            dependencies: ["BaristaCore"]
         ),
         .testTarget(
-            name: "CremaTests",
-            dependencies: ["Crema", "CremaCore"]
+            name: "BaristaTests",
+            dependencies: ["Barista", "BaristaCore"]
         ),
     ]
 )

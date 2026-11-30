@@ -3,26 +3,26 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Crema</string>
+	<string>Barista</string>
 	<key>CFBundleExecutable</key>
-	<string>crema</string>
+	<string>barista</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>in.karanbansal.crema</string>
+	<string>io.github.pedrosousa13.barista</string>
 	<key>CFBundleName</key>
-	<string>Crema</string>
+	<string>Barista</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.2.0</string>
+	<string>0.3.0</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright 2026 Karan Bansal. MIT licensed.</string>
+	<string>Copyright 2026 pedrosousa13. Based on Crema by Karan Bansal. MIT licensed.</string>
 </dict>
 </plist>

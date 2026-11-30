@@ -1,5 +1,5 @@
 import Foundation
-import CremaCore
+import BaristaCore
 
 protocol SessionScanning {
     func run(rules: [Rule], now: Date) -> SessionScanner.Output

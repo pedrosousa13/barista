@@ -1,5 +1,5 @@
 import XCTest
-@testable import CremaCore
+@testable import BaristaCore
 
 /// The precedence ladder is the heart of the app, so it gets the most tests.
 final class PowerEngineTests: XCTestCase {

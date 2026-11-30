@@ -71,7 +71,7 @@ public final class ShellJobTracker {
                 let tree = Self.subtree(of: shell, children: children)
                 let cpu = tree.reduce(UInt64(0)) { $0 &+ $1.cpuNanos &+ $1.childCPUNanos }
                 // A job seen for the first time (new, or already running when
-                // Crema started) gets one stall window from now to show progress.
+                // Barista started) gets one stall window from now to show progress.
                 var record = progress[shell.pid].flatMap { $0.startTime == shell.startTime ? $0 : nil }
                     ?? Progress(startTime: shell.startTime, cpuNanos: cpu, lastProgressAt: now)
                 if cpu < record.cpuNanos {

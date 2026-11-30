@@ -1,5 +1,5 @@
 import XCTest
-@testable import CremaCore
+@testable import BaristaCore
 
 final class RuleEngineTests: XCTestCase {
 

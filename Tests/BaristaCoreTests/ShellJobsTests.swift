@@ -1,5 +1,5 @@
 import XCTest
-@testable import CremaCore
+@testable import BaristaCore
 
 final class ShellJobTrackerTests: XCTestCase {
     let t0 = Date(timeIntervalSince1970: 1_000_000)

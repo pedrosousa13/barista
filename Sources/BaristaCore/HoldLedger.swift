@@ -1,6 +1,6 @@
 import Foundation
 
-/// Rolling record of when Crema held the Mac awake, so the popover can show
+/// Rolling record of when Barista held the Mac awake, so the popover can show
 /// an honest, falsifiable ledger line ("Awake 2.9 h of the last 10 h,
 /// released 14 times"). Events collapse consecutive states and are pruned to
 /// the trailing window, so the array stays tiny.

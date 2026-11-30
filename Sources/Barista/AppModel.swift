@@ -1,5 +1,5 @@
 import SwiftUI
-import CremaCore
+import BaristaCore
 
 protocol PowerControlling {
     func apply(_ decision: PowerDecision) -> Bool
@@ -240,7 +240,7 @@ final class AppModel: ObservableObject {
         case .reviewing:
             base = "Screen on. Mac stays awake, screen won't dim."
         case .suppressed:
-            base = "Paused. Crema won't keep the Mac awake until you resume."
+            base = "Paused. Barista won't keep the Mac awake until you resume."
         }
         // The screen modifier is worth a word wherever it is not the headline.
         return decision.displayHold && decision.iconState != .reviewing
@@ -254,7 +254,7 @@ final class AppModel: ObservableObject {
 
     private static let ledgerKey = "holdLedger"
 
-    /// One honest, falsifiable line: how long Crema actually held the Mac
+    /// One honest, falsifiable line: how long Barista actually held the Mac
     /// awake over the trailing day, and how often it let go. Hidden until an
     /// hour of history exists so it never shows "2 min of the last 2 min".
     var ledgerLine: String? {

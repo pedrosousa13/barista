@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 import ServiceManagement
-import CremaCore
+import BaristaCore
 
 /// The popover shown when the menu bar cup is clicked. Header verdict, the
 /// rules and the sessions they cover, then the "right now" intent chips.
@@ -9,7 +9,7 @@ struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
-    private let crema = Color(red: 0.706, green: 0.388, blue: 0.184) // #B4632F
+    private let accent = Color(red: 0.706, green: 0.388, blue: 0.184) // #B4632F
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -28,7 +28,7 @@ struct PopoverView: View {
         // Fresh state on open, even between the slower idle scans. A
         // .window MenuBarExtra can keep this view alive between opens, so
         // onAppear alone may fire only once; its window becoming key fires on
-        // every open. Crema has no other window. tick() skips a scan already
+        // every open. Barista has no other window. tick() skips a scan already
         // in flight, so both firing is harmless.
         .onAppear { model.tick() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -42,9 +42,9 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(model.decision.systemHold ? crema : Color.secondary.opacity(0.4))
+                    .fill(model.decision.systemHold ? accent : Color.secondary.opacity(0.4))
                     .frame(width: 9, height: 9)
-                Text("Crema")
+                Text("Barista")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                 Spacer()
                 Text(model.decision.systemHold ? "awake" : "sleeps")
@@ -68,13 +68,13 @@ struct PopoverView: View {
 
     private var restBanner: some View {
         HStack {
-            Text("Paused. Crema isn't keeping the Mac awake.")
+            Text("Paused. Barista isn't keeping the Mac awake.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             Spacer()
             Button("Resume") { model.resume() }
                 .buttonStyle(.borderedProminent)
-                .tint(crema)
+                .tint(accent)
         }
         .padding(14)
     }
@@ -133,7 +133,7 @@ struct PopoverView: View {
     private func ruleRow(_ rule: Rule) -> some View {
         HStack(spacing: 8) {
             if DemoMode.isScreenshotRun {
-                DemoSwitch(on: rule.enabled, tint: crema)
+                DemoSwitch(on: rule.enabled, tint: accent)
             } else {
                 Toggle("", isOn: Binding(
                     get: { rule.enabled },
@@ -141,7 +141,7 @@ struct PopoverView: View {
                 ))
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .tint(crema)
+                .tint(accent)
                 .scaleEffect(0.8)
             }
 
@@ -161,7 +161,7 @@ struct PopoverView: View {
     private func sessionRow(_ session: AgentSession) -> some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(session.isWorking ? crema : Color.secondary.opacity(0.4))
+                .fill(session.isWorking ? accent : Color.secondary.opacity(0.4))
                 .frame(width: 6, height: 6)
             VStack(alignment: .leading, spacing: 0) {
                 Text(sessionName(session))
@@ -239,13 +239,13 @@ struct PopoverView: View {
                 openAtLoginRow
             }
             HStack {
-                Button("Pause Crema") { model.rest() }
+                Button("Pause Barista") { model.rest() }
                     .buttonStyle(.plain)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .help("Stop keeping the Mac awake until you resume. It sleeps on its normal schedule.")
                 Spacer()
-                Button("Quit Crema") { NSApplication.shared.terminate(nil) }
+                Button("Quit Barista") { NSApplication.shared.terminate(nil) }
                     .buttonStyle(.plain)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -284,8 +284,8 @@ struct PopoverView: View {
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
-                .background(menuPinActive ? crema.opacity(0.16) : Color.secondary.opacity(0.1))
-                .foregroundStyle(menuPinActive ? crema : Color.primary)
+                .background(menuPinActive ? accent.opacity(0.16) : Color.secondary.opacity(0.1))
+                .foregroundStyle(menuPinActive ? accent : Color.primary)
                 .clipShape(RoundedRectangle(cornerRadius: 7))
                 .help("Longer holds: 3 to 8 hours, or until you turn it off")
             }
@@ -295,7 +295,7 @@ struct PopoverView: View {
     private var screenOnRow: some View {
         HStack(spacing: 7) {
             if DemoMode.isScreenshotRun {
-                DemoCheckbox(on: model.keepScreenOn, tint: crema)
+                DemoCheckbox(on: model.keepScreenOn, tint: accent)
                 Text("Keep the screen on too")
                     .font(.system(size: 11.5))
             } else {
@@ -328,7 +328,7 @@ struct PopoverView: View {
             Spacer()
         }
         .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
-        .help("Start Crema when you log in to your Mac.")
+        .help("Start Barista when you log in to your Mac.")
     }
 
     private func setOpensAtLogin(_ on: Bool) {
@@ -339,7 +339,7 @@ struct PopoverView: View {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            NSLog("Crema: could not change open at login: \(error)")
+            NSLog("Barista: could not change open at login: \(error)")
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -393,8 +393,8 @@ struct PopoverView: View {
                 .padding(.vertical, 4)
         }
         .buttonStyle(.plain)
-        .background(active ? crema.opacity(0.16) : Color.secondary.opacity(0.1))
-        .foregroundStyle(active ? crema : Color.primary)
+        .background(active ? accent.opacity(0.16) : Color.secondary.opacity(0.1))
+        .foregroundStyle(active ? accent : Color.primary)
         .clipShape(RoundedRectangle(cornerRadius: 7))
     }
 

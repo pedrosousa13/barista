@@ -1,6 +1,6 @@
 # Contributing
 
-Glad you are here. Crema is a small Swift package and easy to hack on.
+Glad you are here. Barista is a small Swift package and easy to hack on.
 
 ## Build and test
 
@@ -14,7 +14,7 @@ Xcode 15+ / Swift 5.9+, macOS 13+, Apple Silicon.
 
 ## Ground rules
 
-- Engine changes (CremaCore) come with a test. The whole point of the
+- Engine changes (BaristaCore) come with a test. The whole point of the
   split is that power decisions stay unit-testable.
 - The popover is deliberately small. Features that add a second screen or a
   settings window need an issue discussion first.

@@ -4,8 +4,8 @@
 Package.resolved
 
 # Built bundle and release artifacts
-Crema.app/
-Crema-*.zip
+Barista.app/
+Barista-*.zip
 
 # Xcode
 *.xcodeproj

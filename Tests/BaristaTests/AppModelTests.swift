@@ -1,6 +1,6 @@
 import XCTest
-import CremaCore
-@testable import Crema
+import BaristaCore
+@testable import Barista
 
 @MainActor
 final class AppModelTests: XCTestCase {
@@ -12,7 +12,7 @@ final class AppModelTests: XCTestCase {
     private var model: AppModel!
 
     override func setUp() async throws {
-        suite = "CremaTests.\(UUID().uuidString)"
+        suite = "BaristaTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)
         scanner = BlockingScanner()
         controller = TestController()
@@ -327,7 +327,7 @@ final class FolderLabelTests: XCTestCase {
 
     func testCleansT3Folders() {
         XCTAssertEqual(label("/Users/me/.t3/worktrees/coloring/t3-f9dac1b0-b7e814c026d9e928"), "coloring (worktree)")
-        XCTAssertEqual(label("/Users/me/.t3/scratch/2026-11-25-check-if-crema-code-can-5c2ecd38"), "check if crema code can")
+        XCTAssertEqual(label("/Users/me/.t3/scratch/2026-11-25-fix-login-redirect-0a1b2c3d"), "fix login redirect")
     }
 
     func testUsesProjectNameElsewhere() {

@@ -1,11 +1,11 @@
 import Foundation
-import CremaCore
+import BaristaCore
 
 extension AgentSession {
     /// Short readable name for the folder: the project name, with T3 Code's
     /// generated folders cleaned up ("coloring (worktree)" for
-    /// ~/.t3/worktrees/coloring/t3-1a2b..., "check if crema code can" for
-    /// ~/.t3/scratch/2026-11-25-check-if-crema-code-can-5c2ecd38).
+    /// ~/.t3/worktrees/coloring/t3-1a2b..., "fix login redirect" for
+    /// ~/.t3/scratch/2026-11-25-fix-login-redirect-0a1b2c3d).
     var folderLabel: String {
         guard !folder.isEmpty else { return "" }
         let parts = folder.split(separator: "/").map(String.init)

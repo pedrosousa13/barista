@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <!--
-      Crema needs no special entitlements. It holds power assertions (IOKit),
+      Barista needs no special entitlements. It holds power assertions (IOKit),
       reads the process table (libproc), and reads transcript files under the
       user's home; none of these require an entitlement. This empty dict signs
       the app under the hardened runtime with no exceptions, which is what
