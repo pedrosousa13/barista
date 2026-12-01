@@ -396,11 +396,38 @@ final class AppModelPreferenceTests: XCTestCase {
 
     private let scanner = InstantScanner()
     private let notifier = RecordingNotifier()
+    private var holdReads = 0
 
     private func makeModel() -> AppModel {
         AppModel(scanEngine: scanner, controller: NullController(), notifier: notifier, defaults: defaults,
-                 now: { [unowned self] in self.clock }, readBattery: { [unowned self] in self.battery }, startsAutomatically: false)
+                 now: { [unowned self] in self.clock }, readBattery: { [unowned self] in self.battery },
+                 readOtherHolds: { [unowned self] in
+                     self.holdReads += 1
+                     return [OtherHold(pid: 7, process: "caffeinate", name: "test")]
+                 },
+                 startsAutomatically: false)
     }
+
+    func testReadsOtherHoldsOnlyWhilePopoverShows() async {
+        let model = makeModel()
+        await scan(model, working: nil, after: 0)
+        XCTAssertEqual(holdReads, 0)
+
+        model.popoverVisible = true
+        await model.otherHoldsTask?.value
+        XCTAssertEqual(holdReads, 1, "read at once on open")
+        XCTAssertEqual(model.otherHolds.map(\.process), ["caffeinate"])
+
+        await scan(model, working: nil, after: 5)
+        await model.otherHoldsTask?.value
+        XCTAssertEqual(holdReads, 2, "read every scan while open")
+
+        model.popoverVisible = false
+        await scan(model, working: nil, after: 5)
+        XCTAssertEqual(holdReads, 2)
+        XCTAssertEqual(model.otherHolds.count, 1, "the last value is kept")
+    }
+
 
     func testRuleSwitchesSurviveRelaunch() {
         makeModel().setRule(id: "agent.codex", enabled: false)

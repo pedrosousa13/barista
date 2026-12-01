@@ -103,6 +103,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     }
 
     func openPanel() {
+        model.popoverVisible = true
         fitPanel()
         SettingsWindowController.activateApp()
         panel.makeKeyAndOrderFront(nil)
@@ -115,6 +116,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     func closePanel() {
         guard panel.isVisible else { return }
         panel.orderOut(nil)
+        model.popoverVisible = false
         statusItem.button?.highlight(false)
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil

@@ -23,7 +23,6 @@ final class SessionScanner: SessionScanning {
         var workingPIDs: Set<pid_t> = []
         var lastActive: [pid_t: Date] = [:]
         var details: [pid_t: Details] = [:]
-        var otherHolds: [OtherHold] = []
     }
 
     private let scanner = ProcessScanner()
@@ -181,8 +180,7 @@ final class SessionScanner: SessionScanning {
             lastActive: Dictionary(uniqueKeysWithValues: matched.compactMap { process in
                 detector.lastActive(for: process.pid).map { (process.pid, $0) }
             }),
-            details: details,
-            otherHolds: OtherHolds.current()
+            details: details
         )
     }
 

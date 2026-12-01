@@ -16,8 +16,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var sessions: [AgentSession] = []
     @Published private(set) var decision = decidePower(PowerInputs())
     @Published private(set) var runningBatchRuleIDs: [String] = []
-    /// Sleep holds other processes own. Shown, never changed.
+    /// Sleep holds other processes own. Shown, never changed. Read only while
+    /// the popover shows, so it can be stale while it is closed.
     @Published private(set) var otherHolds: [OtherHold] = []
+    /// Set by the status bar controller. Opening reads other holds at once.
+    var popoverVisible = false {
+        didSet { if popoverVisible && !oldValue { refreshOtherHolds() } }
+    }
     @Published private(set) var ledger: HoldLedger
     @Published var rules: [Rule] = Rule.defaults()
     /// Agent rules whose tool is on this Mac. Others stay hidden until a
@@ -41,6 +46,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var battery: BatteryReading?
     private var lowBattery = LowBatteryLatch()
     private let readBattery: () -> BatteryReading?
+    private let readOtherHolds: () -> [OtherHold]
+    private(set) var otherHoldsTask: Task<Void, Never>?
 
     // Only one detached scan can access the detector at a time.
     nonisolated(unsafe) private let scanEngine: SessionScanning
@@ -82,6 +89,7 @@ final class AppModel: ObservableObject {
          defaults: UserDefaults = .standard,
          now: @escaping () -> Date = Date.init,
          readBattery: @escaping () -> BatteryReading? = BatteryReading.current,
+         readOtherHolds: @escaping () -> [OtherHold] = { OtherHolds.current() },
          startsAutomatically: Bool = true) {
         self.scanEngine = scanEngine
         self.controller = controller
@@ -91,6 +99,7 @@ final class AppModel: ObservableObject {
         self.glyphStyle = defaults.string(forKey: Self.glyphKey).flatMap(GlyphStyle.init(rawValue:)) ?? .standard
         self.now = now
         self.readBattery = readBattery
+        self.readOtherHolds = readOtherHolds
         self.ledger = Self.loadLedger(defaults: defaults)
         let disabled = Set(defaults.stringArray(forKey: Self.disabledRulesKey) ?? [])
         self.rules = Rule.defaults().map { rule in
@@ -207,6 +216,7 @@ final class AppModel: ObservableObject {
         }
 
         applyPower()
+        if popoverVisible { refreshOtherHolds() }
 
         // One scan at a time; a slow scan never stacks up behind the timer.
         guard scanTask == nil else { return }
@@ -222,6 +232,18 @@ final class AppModel: ObservableObject {
             self.latestScan = output
             self.applyPower()
             self.scanTask = nil
+        }
+    }
+
+    /// One IPC to powerd, off the main actor, one read at a time.
+    private func refreshOtherHolds() {
+        guard !DemoMode.enabled, otherHoldsTask == nil else { return }
+        let read = readOtherHolds
+        otherHoldsTask = Task { [weak self] in
+            let holds = await Task.detached(priority: .utility) { read() }.value
+            guard let self else { return }
+            if holds != self.otherHolds { self.otherHolds = holds }
+            self.otherHoldsTask = nil
         }
     }
 
@@ -254,7 +276,6 @@ final class AppModel: ObservableObject {
         // Publish only real changes, so an unchanged scan does not redraw the
         // popover. A working session's lastActive moves every scan and is not shown.
         if !Self.sameIgnoringLastActive(newSessions, sessions) { sessions = newSessions }
-        if latestScan.otherHolds != otherHolds { otherHolds = latestScan.otherHolds }
         if result.runningBatchRuleIDs != runningBatchRuleIDs { runningBatchRuleIDs = result.runningBatchRuleIDs }
         if result.workingSessionCount > 0 { lastAgentWorkingAt = now }
         let graceActive = result.agentHolds.isEmpty && lastAgentWorkingAt.map {
