@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Barista</title>
+    <link>https://barista.pedrosousa.me/appcast.xml</link>
+    <description>Barista updates</description>
+    <language>en</language>
+    <item>
+      <title>Barista 0.5.0</title>
+      <pubDate>Tue, 01 Dec 2026 08:12:23 GMT</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/pedrosousa13/barista/releases/tag/v0.5.0</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/pedrosousa13/barista/releases/download/v0.5.0/Barista-0.5.0-arm64-mac.zip" length="1878835" type="application/octet-stream" sparkle:edSignature="a32AcSlUCTaV2GEVIVZM/4UyKCDSJp72P8fs98f1/kHvHRxzftqea8wgDlzvRHmBCYwoj2e3DOwoyhroIGvNAg=="/>
+    </item>
+  </channel>
+</rss>
