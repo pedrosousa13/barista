@@ -67,11 +67,14 @@ final class AppModel: ObservableObject {
     private var timer: Timer?
     private(set) var scanTask: Task<Void, Never>?
 
-    /// Scan every 5 s while there is something to watch; every 30 s when no
-    /// agent or batch process exists and nothing holds the Mac awake, so an
-    /// idle Mac is not woken 12 times a minute for an empty answer. A new
-    /// agent is then noticed up to 30 s late, well inside any sleep timer.
+    /// Scan every 5 s while an agent works, a batch process runs or anything
+    /// holds the Mac awake; every 10 s while every session waits, so a new
+    /// turn shows up to 10 s late; every 30 s when no agent or batch process
+    /// exists, so an idle Mac is not woken 12 times a minute for an empty
+    /// answer. A new agent is then noticed up to 30 s late, well inside any
+    /// sleep timer.
     private let activeScanInterval: TimeInterval = 5
+    private let waitingScanInterval: TimeInterval = 10
     private let idleScanInterval: TimeInterval = 30
     private var scansAutomatically = false
 
@@ -79,8 +82,10 @@ final class AppModel: ObservableObject {
     var scheduledInterval: TimeInterval? { timer?.timeInterval }
 
     var scanInterval: TimeInterval {
-        let idle = sessions.isEmpty && runningBatchRuleIDs.isEmpty && !decision.systemHold
-        return idle ? idleScanInterval : activeScanInterval
+        if sessions.contains(where: \.isWorking) || !runningBatchRuleIDs.isEmpty || decision.systemHold {
+            return activeScanInterval
+        }
+        return sessions.isEmpty ? idleScanInterval : waitingScanInterval
     }
 
     init(scanEngine: SessionScanning = SessionScanner(),

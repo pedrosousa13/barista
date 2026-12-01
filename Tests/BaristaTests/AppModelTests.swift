@@ -180,10 +180,20 @@ final class AppModelTests: XCTestCase {
         return .init(processes: [process], workingPIDs: [42], lastActive: [42: clock])
     }
 
+    private func waitingAgent() -> SessionScanner.Output {
+        var output = workingAgent()
+        output.workingPIDs = []
+        return output
+    }
+
     func testScansSlowlyOnlyWhenNothingIsWatched() async {
         model.tick()
         await finishScan()
         XCTAssertEqual(model.scanInterval, 30)
+
+        model.tick()
+        await finishScan(waitingAgent())
+        XCTAssertEqual(model.scanInterval, 10, "every session waiting")
 
         model.tick()
         await finishScan(workingAgent())
@@ -204,6 +214,11 @@ final class AppModelTests: XCTestCase {
                             now: { [unowned self] in self.clock }, readBattery: { [unowned self] in self.battery }, startsAutomatically: true)
         await auto.scanTask?.value
         XCTAssertEqual(auto.scheduledInterval, 30)
+
+        scanner.finish(waitingAgent())
+        auto.tick()
+        await auto.scanTask?.value
+        XCTAssertEqual(auto.scheduledInterval, 10)
 
         scanner.finish(workingAgent())
         auto.tick()

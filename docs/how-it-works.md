@@ -19,7 +19,7 @@ make test
 Known gaps, stated here so you do not find them the hard way:
 
 - Working and waiting are estimates. A long network wait, or a tool call whose processes average under a fifth of a core over 30 seconds, can read as waiting: for Claude Code after about 2.5 minutes without a transcript write, for agents watched by CPU within seconds. A busy background process an agent started, such as a dev server or a watcher, keeps that session working while it uses CPU. Multiple watched agents in one directory use CPU activity only, unless Claude Code reports which session each one is. Use a manual hold when a long unattended job must stay awake.
-- When nothing is watched (no agent or batch process, and nothing holding the Mac awake), Barista checks every 30 seconds instead of every 5, so a newly started agent or batch process can take up to 30 seconds to appear, and a batch process that ends sooner may never be seen. Opening the popover checks at once.
+- When nothing is watched (no agent or batch process, and nothing holding the Mac awake), Barista checks every 30 seconds instead of every 5, so a newly started agent or batch process can take up to 30 seconds to appear, and a batch process that ends sooner may never be seen. When every session is waiting, Barista checks every 10 seconds, so a new turn can take that long to show. Opening the popover checks at once.
 - Closing the lid on battery sleeps the Mac, by design. Lid open or clamshell mode are the supported shapes.
 - Other apps' holds are listed, not counted: they do not change Barista's own decision, and Barista cannot release them.
 - A Codex session resumed from a transcript older than 3 days falls back to CPU activity.

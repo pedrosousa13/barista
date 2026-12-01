@@ -53,6 +53,7 @@ make run
 - Working and waiting are estimates. A long tool call that uses little CPU can read as waiting. Use a manual hold for a long unattended job.
 - Closing the lid on battery sleeps the Mac. Leave it open, or use clamshell mode with power and an external display.
 - When nothing is running, Barista checks every 30 seconds, so a new agent can take that long to show up.
+- When every session is waiting, Barista checks every 10 seconds, so a new turn can take that long to show.
 
 The full list, and how detection works, is in [docs/how-it-works.md](docs/how-it-works.md).
 
