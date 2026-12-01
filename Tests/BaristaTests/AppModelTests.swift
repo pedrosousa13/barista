@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 import BaristaCore
 @testable import Barista
@@ -433,6 +434,17 @@ final class AppModelPreferenceTests: XCTestCase {
         }
         model.tick()
         await model.scanTask?.value
+    }
+
+    func testUnchangedScanDoesNotPublish() async {
+        let model = makeModel()
+        await scan(model, working: nil, after: 0)
+        var publishes = 0
+        let watch = model.objectWillChange.sink { publishes += 1 }
+        await scan(model, working: nil, after: 5)
+        await scan(model, working: nil, after: 5)
+        watch.cancel()
+        XCTAssertEqual(publishes, 0)
     }
 
     func testNotificationsAreOffUntilSwitchedOn() {

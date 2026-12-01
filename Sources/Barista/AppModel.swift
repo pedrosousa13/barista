@@ -386,9 +386,12 @@ final class AppModel: ObservableObject {
     }
 
     private func recordLedger(held: Bool) {
-        let before = ledger
-        ledger.record(held: held, at: now())
-        guard ledger != before else { return }
+        // Mutate a copy: an in-place change to a @Published value publishes
+        // even when nothing changed.
+        var updated = ledger
+        updated.record(held: held, at: now())
+        guard updated != ledger else { return }
+        ledger = updated
         if let data = try? JSONEncoder().encode(ledger) {
             defaults.set(data, forKey: Self.ledgerKey)
         }
