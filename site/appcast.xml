@@ -6,6 +6,15 @@
     <description>Barista updates</description>
     <language>en</language>
     <item>
+      <title>Barista 0.5.1</title>
+      <pubDate>Tue, 01 Dec 2026 08:44:31 GMT</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>0.5.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45;margin:0 4px}ul{padding-left:18px}li{margin:4px 0}code{font:12px ui-monospace,monospace}</style><p>Lighter on your Mac. Barista does less work while it watches your agents.</p><ul><li><strong>Less screen work.</strong> The menu bar item and the popover update only when something you can see changed. Before, they updated on every check, even with the popover closed.</li><li><strong>Cheaper checks.</strong> Each check matches processes once and passes only your agents on to the app, not every process on the Mac.</li><li><strong>Quieter when everyone is waiting.</strong> While every session waits for you, Barista checks every 10 seconds instead of 5. A new turn can take up to 10 seconds to show.</li><li><strong>Other apps' holds</strong> are read only while the popover is open.</li><li><strong>Codex.</strong> Barista reads Codex transcripts less often and keeps fewer of them in memory.</li></ul>]]></description>
+      <enclosure url="https://github.com/pedrosousa13/barista/releases/download/v0.5.1/Barista-0.5.1-arm64-mac.zip" length="1885076" type="application/octet-stream" sparkle:edSignature="QmQvw+TsAoVNtZnPyJwaC+njSmGkx7ohX86oWNtlLtMNN4uf7hYdVy3n9uYC1kZZTek5eakjmkqKU4RSCQybAw=="/>
+    </item>
+    <item>
       <title>Barista 0.5.0</title>
       <pubDate>Tue, 01 Dec 2026 08:12:23 GMT</pubDate>
       <sparkle:version>8</sparkle:version>
