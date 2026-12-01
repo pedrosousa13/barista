@@ -251,8 +251,9 @@ final class AppModel: ObservableObject {
             newSessions[index].activity = details?.activity
         }
         noticeFinishedSessions(newSessions, now: now)
-        // Publish only real changes, so an unchanged scan does not redraw the popover.
-        if newSessions != sessions { sessions = newSessions }
+        // Publish only real changes, so an unchanged scan does not redraw the
+        // popover. A working session's lastActive moves every scan and is not shown.
+        if !Self.sameIgnoringLastActive(newSessions, sessions) { sessions = newSessions }
         if latestScan.otherHolds != otherHolds { otherHolds = latestScan.otherHolds }
         if result.runningBatchRuleIDs != runningBatchRuleIDs { runningBatchRuleIDs = result.runningBatchRuleIDs }
         if result.workingSessionCount > 0 { lastAgentWorkingAt = now }
@@ -276,6 +277,15 @@ final class AppModel: ObservableObject {
         if failed != holdFailed { holdFailed = failed }
         scheduleTimer()
         recordLedger(held: controller.holdsSystem)
+    }
+
+    static func sameIgnoringLastActive(_ a: [AgentSession], _ b: [AgentSession]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { x, y in
+            x.pid == y.pid && x.ppid == y.ppid && x.ruleID == y.ruleID && x.processName == y.processName
+                && x.displayName == y.displayName && x.folder == y.folder && x.isWorking == y.isWorking
+                && x.startedAt == y.startedAt && x.title == y.title && x.host == y.host
+                && x.hostBundlePath == y.hostBundlePath && x.account == y.account && x.activity == y.activity
+        }
     }
 
     /// Notify when a session that worked for at least a minute turns to

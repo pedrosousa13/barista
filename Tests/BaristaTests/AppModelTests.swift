@@ -456,6 +456,29 @@ final class AppModelPreferenceTests: XCTestCase {
         XCTAssertEqual(publishes, 0)
     }
 
+    func testWorkingSessionPublishesOnlyRealChanges() async {
+        let model = makeModel()
+        await scan(model, working: true, after: 0)
+        let start = clock
+        var publishes = 0
+        let watch = model.objectWillChange.sink { publishes += 1 }
+        // Same session, only lastActive moves.
+        clock = clock.addingTimeInterval(5)
+        let process = ScannedProcess(pid: 42, ppid: 1, name: "claude", cpuNanos: 0,
+                                     startTime: start, cwd: "/tmp/example-project")
+        scanner.output = .init(processes: [process], workingPIDs: [42], lastActive: [42: clock])
+        model.tick()
+        await model.scanTask?.value
+        XCTAssertEqual(publishes, 0)
+
+        scanner.output.workingPIDs = []
+        model.tick()
+        await model.scanTask?.value
+        watch.cancel()
+        XCTAssertGreaterThan(publishes, 0)
+        XCTAssertEqual(model.sessions.first?.isWorking, false)
+    }
+
     func testNotificationsAreOffUntilSwitchedOn() {
         XCTAssertFalse(makeModel().notifiesOnFinish)
     }
