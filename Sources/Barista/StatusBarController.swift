@@ -20,6 +20,10 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     private var clickMonitor: Any?
     private var modelChanges: AnyCancellable?
     private var layoutChanges: NSObjectProtocol?
+    /// An update is queued for the next run-loop turn.
+    private var updatePending = false
+    private var symbolImages: [String: NSImage] = [:]
+    private var shownCount: Int?
 
     init(model: AppModel) {
         self.model = model
@@ -43,11 +47,15 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         }
         updateButton()
         // objectWillChange fires before the new value lands; read it a tick
-        // later. A model change can change the popover's height too.
+        // later, once for all changes in this turn. A model change can change
+        // the popover's height too; a closed panel is fitted when it opens.
         modelChanges = model.objectWillChange.sink { [weak self] _ in
+            guard let self, !self.updatePending else { return }
+            self.updatePending = true
             DispatchQueue.main.async {
-                self?.updateButton()
-                self?.fitPanel()
+                self.updatePending = false
+                self.updateButton()
+                if self.panel.isVisible { self.fitPanel() }
             }
         }
         // The popover's own layout changes ("N more", "Show fewer").
@@ -60,22 +68,32 @@ final class StatusBarController: NSObject, NSWindowDelegate {
 
     private func updateButton() {
         guard let button = statusItem.button else { return }
-        if let image = model.iconImage {
-            button.image = image
-        } else {
-            let symbol = NSImage(systemSymbolName: model.iconSymbol, accessibilityDescription: "Barista")
-            symbol?.isTemplate = true
-            button.image = symbol
+        // Set only what changed. Glyph and symbol images are cached, so an
+        // unchanged icon is the same object.
+        let image = model.iconImage ?? symbolImage(model.iconSymbol)
+        if button.image !== image { button.image = image }
+        let count = model.iconCount
+        if count != shownCount {
+            shownCount = count
+            if let count {
+                button.attributedTitle = NSAttributedString(string: " \(count)", attributes: [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
+                    .baselineOffset: 0.5,
+                ])
+            } else {
+                button.title = ""
+            }
         }
-        if let count = model.iconCount {
-            button.attributedTitle = NSAttributedString(string: " \(count)", attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-                .baselineOffset: 0.5,
-            ])
-        } else {
-            button.title = ""
-        }
-        button.toolTip = model.headline
+        let headline = model.headline
+        if button.toolTip != headline { button.toolTip = headline }
+    }
+
+    private func symbolImage(_ name: String) -> NSImage? {
+        if let cached = symbolImages[name] { return cached }
+        let symbol = NSImage(systemSymbolName: name, accessibilityDescription: "Barista")
+        symbol?.isTemplate = true
+        symbolImages[name] = symbol
+        return symbol
     }
 
     // MARK: - Panel
