@@ -318,6 +318,15 @@ final class SessionScannerHelperTests: XCTestCase {
         XCTAssertNil(SessionScanner.accountLabel(configDir: NSHomeDirectory() + "/.claude/"))
     }
 
+    func testReturnsOnlyRuleMatchedProcesses() {
+        let rules = Rule.defaults() + [Rule(displayName: "Tests", pattern: ProcessInfo.processInfo.processName,
+                                            kind: .whileProcessRuns, enabled: false)]
+        let output = SessionScanner().run(rules: rules, now: Date())
+        XCTAssertTrue(output.processes.contains { $0.pid == getpid() }, "a disabled rule's match is kept")
+        XCTAssertTrue(output.processes.allSatisfy { p in rules.contains { $0.matches(p) } })
+        XCTAssertLessThan(output.processes.count, ProcessScanner().snapshot(readingCPUOf: { _ in false }).count)
+    }
+
     func testDescribesShellJobs() {
         XCTAssertEqual(SessionScanner.activityLabel([.init(shellPID: 1, label: "xcodebuild")]),
                        "xcodebuild running")

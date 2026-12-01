@@ -17,6 +17,8 @@ final class SessionScanner: SessionScanning {
     }
 
     struct Output {
+        /// Only processes some rule matches, enabled or not; the rule engine
+        /// needs nothing else.
         var processes: [ScannedProcess] = []
         var workingPIDs: Set<pid_t> = []
         var lastActive: [pid_t: Date] = [:]
@@ -40,12 +42,20 @@ final class SessionScanner: SessionScanning {
 
     func run(rules: [Rule], now: Date) -> Output {
         let agentRules = rules.filter { $0.enabled && $0.kind == .whileAgentWorking }
-        func isAgentProcess(_ p: ScannedProcess) -> Bool {
-            !p.isInAppBundle && !p.isAgentHelper && agentRules.contains { $0.matches(p) }
-        }
+        // Rules are matched once per process, here. A pid leaves agentPIDs
+        // when it turns out to be a helper.
+        var ruleMatched: Set<pid_t> = []
+        var agentPIDs: Set<pid_t> = []
+        func isAgentProcess(_ p: ScannedProcess) -> Bool { agentPIDs.contains(p.pid) }
         // CPU counters only for agent process trees: turn detection and shell
         // jobs need nothing else, and batch rules only need a process to exist.
-        var processes = scanner.snapshot(readingCPUOf: isAgentProcess)
+        var processes = scanner.snapshot { p in
+            guard rules.contains(where: { $0.matches(p) }) else { return false }
+            ruleMatched.insert(p.pid)
+            guard !p.isInAppBundle, !p.isAgentHelper, agentRules.contains(where: { $0.matches(p) }) else { return false }
+            agentPIDs.insert(p.pid)
+            return true
+        }
 
         // Resolve argv, Claude's own session record and cwd only for the
         // agent processes that need them.
@@ -71,6 +81,7 @@ final class SessionScanner: SessionScanning {
                 // started as a pre-spawned background worker.
                 if info == nil, Self.isClaudeHelper(args) {
                     processes[index].isAgentHelper = true
+                    agentPIDs.remove(process.pid)
                     continue
                 }
                 probes[process.pid] = probe
@@ -82,6 +93,7 @@ final class SessionScanner: SessionScanning {
                 // codex-exec-server) are not sessions.
                 if Self.isCodexHelper(args) || Self.isCodexTool(process.name) {
                     processes[index].isAgentHelper = true
+                    agentPIDs.remove(process.pid)
                     continue
                 }
                 if args.contains("app-server") { appServers.insert(process.pid) }
@@ -144,6 +156,7 @@ final class SessionScanner: SessionScanning {
                 processes[index].cwd = thread.cwd
             } else {
                 processes[index].isAgentHelper = true   // no active thread: nothing to show
+                agentPIDs.remove(processes[index].pid)
             }
         }
 
@@ -161,10 +174,11 @@ final class SessionScanner: SessionScanning {
             if detail != Details() { details[process.pid] = detail }
         }
 
+        let matched = processes.filter { ruleMatched.contains($0.pid) }
         return Output(
-            processes: processes,
+            processes: matched,
             workingPIDs: working,
-            lastActive: Dictionary(uniqueKeysWithValues: processes.compactMap { process in
+            lastActive: Dictionary(uniqueKeysWithValues: matched.compactMap { process in
                 detector.lastActive(for: process.pid).map { (process.pid, $0) }
             }),
             details: details,

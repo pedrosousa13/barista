@@ -15,9 +15,17 @@ public enum RuleKind: String, Codable, Equatable {
 public struct Rule: Identifiable, Equatable, Codable {
     public var id: String
     public var displayName: String
-    public var pattern: String
+    public var pattern: String {
+        didSet { lowercasedPattern = pattern.lowercased() }
+    }
     public var kind: RuleKind
     public var enabled: Bool
+    /// Lowercased once here, not on every match.
+    private var lowercasedPattern: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id, displayName, pattern, kind, enabled
+    }
 
     public init(id: String = UUID().uuidString,
                 displayName: String,
@@ -29,10 +37,20 @@ public struct Rule: Identifiable, Equatable, Codable {
         self.pattern = pattern
         self.kind = kind
         self.enabled = enabled
+        self.lowercasedPattern = pattern.lowercased()
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try container.decode(String.self, forKey: .id),
+                  displayName: try container.decode(String.self, forKey: .displayName),
+                  pattern: try container.decode(String.self, forKey: .pattern),
+                  kind: try container.decode(RuleKind.self, forKey: .kind),
+                  enabled: try container.decode(Bool.self, forKey: .enabled))
     }
 
     public func matches(_ process: ScannedProcess) -> Bool {
-        process.matches(pattern: pattern)
+        process.matches(lowercasedPattern: lowercasedPattern)
     }
 
     /// The default rule set: one agent rule per tier-1 preset (on), plus an

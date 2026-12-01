@@ -124,6 +124,26 @@ final class RuleEngineTests: XCTestCase {
         XCTAssertEqual(sessions.first?.displayName, "Claude Code")
     }
 
+    func testBatchRuleWatchesAppBundles() {
+        let engine = RuleEngine()
+        let bundled = proc(601, "ffmpeg", path: "/Applications/Tool.app/Contents/MacOS/ffmpeg")
+        let result = engine.evaluate(rules: Rule.defaults(), processes: [bundled], workingPIDs: [])
+        XCTAssertEqual(result.processHolds, ["ffmpeg running"])
+        XCTAssertEqual(result.runningBatchRuleIDs, ["batch.ffmpeg"])
+    }
+
+    func testRulePatternMatchesWithoutCase() throws {
+        var rule = Rule(displayName: "Tool", pattern: "FFmpeg", kind: .whileProcessRuns)
+        XCTAssertTrue(rule.matches(proc(1, "ffmpeg")))
+        rule.pattern = "Rsync"
+        XCTAssertFalse(rule.matches(proc(1, "ffmpeg")))
+        XCTAssertTrue(rule.matches(proc(2, "rsync")))
+
+        let decoded = try JSONDecoder().decode(Rule.self, from: JSONEncoder().encode(rule))
+        XCTAssertEqual(decoded, rule)
+        XCTAssertTrue(decoded.matches(proc(2, "rsync")))
+    }
+
     func testInstalledPresetsFollowTheirSessionFolders() {
         let home = NSHomeDirectory()
         let installed = AgentPresets.installed { $0 == home + "/.claude/projects" || $0 == home + "/.codex/sessions" }

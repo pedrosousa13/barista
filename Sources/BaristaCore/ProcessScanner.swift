@@ -60,7 +60,11 @@ public struct ScannedProcess: Equatable {
     /// comparison does not treat composed and decomposed accents as equal,
     /// which agent and tool names never need.
     public func matches(pattern: String) -> Bool {
-        let needle = pattern.lowercased()
+        matches(lowercasedPattern: pattern.lowercased())
+    }
+
+    /// `matches(pattern:)` for a pattern already lowercased.
+    func matches(lowercasedPattern needle: String) -> Bool {
         if Self.utf8(lowercasedName, contains: needle) { return true }
         return tokens.contains(needle)
     }
