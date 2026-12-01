@@ -196,25 +196,23 @@ public final class ProcessScanner {
             && now.timeIntervalSince(startTime) >= execWindow
     }
 
-    /// Own and reaped-children CPU in nanoseconds, or nil when either counter
-    /// is unreadable. A guessed value would become a baseline that the next
+    /// Own and reaped-children CPU in nanoseconds, or nil when the counters
+    /// are unreadable. A guessed value would become a baseline that the next
     /// good reading is measured against.
+    ///
+    /// One proc_pid_rusage call carries both. Its own-CPU times match
+    /// PROC_PIDTASKINFO's, in the same Mach ticks (see ProcessScannerTests).
     static func cpu(for pid: pid_t) -> (own: UInt64, reaped: UInt64)? {
-        var task = proc_taskinfo()
-        let taskSize = Int32(MemoryLayout<proc_taskinfo>.size)
-        guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, taskSize) == taskSize,
-              let own = nanos(fromTicks: task.pti_total_user &+ task.pti_total_system)
-        else { return nil }
-
-        // A child that starts and exits between two scans is never in a
-        // snapshot; its CPU only shows up in the parent's reaped total.
         var usage = rusage_info_v2()
         let usageRet = withUnsafeMutablePointer(to: &usage) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
                 proc_pid_rusage(pid, RUSAGE_INFO_V2, $0)
             }
         }
+        // A child that starts and exits between two scans is never in a
+        // snapshot; its CPU only shows up in the parent's reaped total.
         guard usageRet == 0,
+              let own = nanos(fromTicks: usage.ri_user_time &+ usage.ri_system_time),
               let reaped = nanos(fromTicks: usage.ri_child_user_time &+ usage.ri_child_system_time)
         else { return nil }
         return (own, reaped)

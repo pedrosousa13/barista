@@ -56,6 +56,34 @@ final class ProcessScannerTests: XCTestCase {
         XCTAssertEqual(scannedDelta / kernelDelta, 1, accuracy: 0.25)
     }
 
+    /// proc_pid_rusage's own-CPU times stand in for PROC_PIDTASKINFO's: same
+    /// Mach-tick units, same value, for this process and a busy child.
+    func testRusageOwnCPUMatchesTaskInfo() throws {
+        func taskInfo(_ pid: pid_t) -> UInt64? {
+            var task = proc_taskinfo()
+            let size = Int32(MemoryLayout<proc_taskinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, size) == size else { return nil }
+            return ProcessScanner.nanos(fromTicks: task.pti_total_user &+ task.pti_total_system)
+        }
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sh")
+        child.arguments = ["-c", "i=0; while [ $i -lt 2000000 ]; do i=$((i+1)); done"]
+        try child.run()
+        defer { child.terminate(); child.waitUntilExit() }
+        let threadStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        var x: UInt64 = 0
+        while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - threadStart < 200_000_000 { x &+= 1 }
+        XCTAssertGreaterThan(x, 0)
+
+        for pid in [getpid(), child.processIdentifier] {
+            let task = try XCTUnwrap(taskInfo(pid))
+            let usage = try XCTUnwrap(ProcessScanner.cpu(for: pid)?.own)
+            XCTAssertGreaterThan(task, 20_000_000, "pid \(pid) used CPU")
+            // Read a moment apart, so a running process moves a little.
+            XCTAssertEqual(Double(usage), Double(task), accuracy: max(Double(task) * 0.02, 5_000_000), "pid \(pid)")
+        }
+    }
+
     /// CPU of a child that already exited and was reaped shows up in the
     /// parent's reaped total, in the same units the kernel reports.
     func testReapedChildCPUMatchesKernelAccounting() throws {
