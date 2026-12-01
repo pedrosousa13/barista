@@ -29,7 +29,14 @@ echo "==> Building release bundle ($VERSION)"
 make app >/dev/null
 
 echo "==> Signing with hardened runtime"
-# Sign the inner binary first, then the bundle.
+# Sparkle's helpers first (in the order Sparkle's docs list them), then the
+# framework, then the app's binary, then the bundle.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+codesign --force --options runtime --timestamp --sign "$IDENTITY" "$SPARKLE/XPCServices/Installer.xpc"
+codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$IDENTITY" "$SPARKLE/XPCServices/Downloader.xpc"
+codesign --force --options runtime --timestamp --sign "$IDENTITY" "$SPARKLE/Autoupdate"
+codesign --force --options runtime --timestamp --sign "$IDENTITY" "$SPARKLE/Updater.app"
+codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP/Contents/Frameworks/Sparkle.framework"
 codesign --force --options runtime --timestamp \
   --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP/Contents/MacOS/barista"
 codesign --force --options runtime --timestamp \

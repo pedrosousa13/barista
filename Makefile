@@ -16,6 +16,8 @@ app: build
 	cp $(REL) $(APP)/Contents/MacOS/barista
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
+	mkdir -p $(APP)/Contents/Frameworks
+	ditto "$$(swift build -c release --show-bin-path)/Sparkle.framework" $(APP)/Contents/Frameworks/Sparkle.framework
 	@echo "Built $(APP). Launch with: open $(APP)"
 
 run: app

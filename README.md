@@ -20,7 +20,7 @@ It needs no password, no root, and nothing installed into your agents. It reads 
 - Barista also lists other apps holding the Mac awake, such as a forgotten `caffeinate` or an Xcode test run.
 - On battery at 20% or less, it drops every hold until you plug in.
 
-Settings (the gear button, or ⌘,) has Open at login, notifications, the icon, and a switch for each agent.
+Settings (the gear button, or ⌘,) has Open at login, notifications, the icon, updates, and a switch for each agent.
 
 Scripts can drive it with links such as `open -g "barista://hold?minutes=60"`. The others are `hold`, `release`, `pause?minutes=30`, `resume`, `screen?on=1`, `open` and `settings`.
 
@@ -32,7 +32,7 @@ Claude Code and Codex CLI are detected from their transcripts. Gemini CLI, Copil
 brew install --cask pedrosousa13/tap/barista
 ```
 
-Signed and notarized. Apple Silicon, macOS 13 or later.
+Signed and notarized. Apple Silicon, macOS 13 or later. Barista updates itself (Sparkle), and `brew upgrade` works too.
 
 To build it yourself you need Xcode 15 or later:
 

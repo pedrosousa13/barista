@@ -196,14 +196,16 @@ final class PopoverPanel: NSPanel {
 final class SettingsWindowController {
     private var window: NSWindow?
     private let model: AppModel
+    private let updater: Updater
 
-    init(model: AppModel) {
+    init(model: AppModel, updater: Updater) {
         self.model = model
+        self.updater = updater
     }
 
     func show() {
         if window == nil {
-            let hosting = NSHostingController(rootView: SettingsView().environmentObject(model))
+            let hosting = NSHostingController(rootView: SettingsView().environmentObject(model).environmentObject(updater))
             hosting.sizingOptions = [.preferredContentSize]
             let window = SettingsWindow(contentViewController: hosting)
             window.title = "Barista Settings"

@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     private var statusBar: StatusBarController?
     private var settings: SettingsWindowController?
+    private var updater: Updater?
     private var settingsRequests: NSObjectProtocol?
     private var popoverRequests: NSObjectProtocol?
 
@@ -33,7 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         NSApp.mainMenu = Self.keyEquivalentMenu()
         let statusBar = StatusBarController(model: model)
-        let settings = SettingsWindowController(model: model)
+        let updater = Updater()
+        self.updater = updater
+        let settings = SettingsWindowController(model: model, updater: updater)
         self.statusBar = statusBar
         self.settings = settings
         settingsRequests = NotificationCenter.default.addObserver(forName: .baristaOpenSettings, object: nil, queue: .main) { _ in

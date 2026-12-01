@@ -6,6 +6,7 @@ import BaristaCore
 /// work, kept out of the popover.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var updater: Updater
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -34,6 +35,17 @@ struct SettingsView: View {
                     }
                     Spacer()
                     Button("Send test notification") { model.sendTestNotification() }
+                }
+            }
+
+            Section("Updates") {
+                Toggle("Check for updates automatically",
+                       isOn: Binding(get: { updater.automaticallyChecks }, set: updater.setAutomaticallyChecks))
+                HStack {
+                    Text("Barista \(Updater.currentVersion)")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check for Updates…") { updater.checkForUpdates() }
                 }
             }
 
