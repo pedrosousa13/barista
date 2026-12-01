@@ -42,8 +42,7 @@ echo "==> GitHub release v$VERSION"
 gh release create "v${VERSION}" "$ZIP" -R "$REPO" --title "Barista ${VERSION}" --notes-file "$NOTES"
 
 echo "==> Sparkle feed"
-python3 scripts/appcast.py "$VERSION" "$BUILD" "$URL" "$SIGNATURE" "$LENGTH" \
-  "https://github.com/${REPO}/releases/tag/v${VERSION}"
+python3 scripts/appcast.py "$VERSION" "$BUILD" "$URL" "$SIGNATURE" "$LENGTH" "$NOTES"
 
 echo "==> Website (serves the feed)"
 npx --yes wrangler@4 deploy
