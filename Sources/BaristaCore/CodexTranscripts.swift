@@ -14,6 +14,10 @@ public final class CodexTranscripts {
     private let fileManager = FileManager.default
     /// A transcript's folder never changes, so each file's first line is read once.
     private var cwdByPath: [String: String] = [:]
+    /// Files whose complete first line names no folder. Not read again.
+    private var noCWD: Set<String> = []
+    /// The day folders' transcripts, listed once per scan time.
+    private var listing: (now: Date, paths: [String])?
 
     public init(root: String = ("~/.codex/sessions" as NSString).expandingTildeInPath, days: Int = 3) {
         self.root = root
@@ -24,19 +28,10 @@ public final class CodexTranscripts {
     public func lastWrite(cwd: String, now: Date = Date()) -> Date? {
         guard !cwd.isEmpty else { return nil }
         var newest: Date?
-        var seen: Set<String> = []
-        for dir in dayFolders(now: now) {
-            guard let names = try? fileManager.contentsOfDirectory(atPath: dir) else { continue }
-            for name in names where name.hasSuffix(".jsonl") {
-                let path = dir + "/" + name
-                seen.insert(path)
-                guard folder(of: path) == cwd,
-                      let modified = (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-                else { continue }
-                if newest.map({ modified > $0 }) ?? true { newest = modified }
-            }
+        for path in transcripts(now: now) {
+            guard folder(of: path) == cwd, let modified = modificationDate(atPath: path) else { continue }
+            if newest.map({ modified > $0 }) ?? true { newest = modified }
         }
-        cwdByPath = cwdByPath.filter { seen.contains($0.key) }
         return newest
     }
 
@@ -45,16 +40,29 @@ public final class CodexTranscripts {
     /// in one process and cannot be matched by its own folder.
     public func recentWrites(since: Date, now: Date = Date()) -> [(cwd: String, modified: Date)] {
         var writes: [(cwd: String, modified: Date)] = []
-        for dir in dayFolders(now: now) {
-            guard let names = try? fileManager.contentsOfDirectory(atPath: dir) else { continue }
-            for name in names where name.hasSuffix(".jsonl") {
-                let path = dir + "/" + name
-                guard let modified = (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
-                      modified >= since, let cwd = folder(of: path) else { continue }
-                writes.append((cwd, modified))
-            }
+        for path in transcripts(now: now) {
+            guard let modified = modificationDate(atPath: path), modified >= since,
+                  let cwd = folder(of: path) else { continue }
+            writes.append((cwd, modified))
         }
         return writes.sorted { $0.modified > $1.modified }
+    }
+
+    /// Every transcript in the day folders. Listed once for all Codex
+    /// processes in a scan (calls with the same `now`); a new listing drops
+    /// cached folders of files that left the window.
+    private func transcripts(now: Date) -> [String] {
+        if let listing, listing.now == now { return listing.paths }
+        var paths: [String] = []
+        for dir in dayFolders(now: now) {
+            guard let names = try? fileManager.contentsOfDirectory(atPath: dir) else { continue }
+            paths += names.filter { $0.hasSuffix(".jsonl") }.map { dir + "/" + $0 }
+        }
+        let listed = Set(paths)
+        cwdByPath = cwdByPath.filter { listed.contains($0.key) }
+        noCWD = noCWD.filter { listed.contains($0) }
+        listing = (now, paths)
+        return paths
     }
 
     private func dayFolders(now: Date) -> [String] {
@@ -69,21 +77,37 @@ public final class CodexTranscripts {
 
     private func folder(of path: String) -> String? {
         if let cached = cwdByPath[path] { return cached }
-        guard let cwd = Self.readCWD(path) else { return nil }   // retried next scan
-        cwdByPath[path] = cwd
-        return cwd
+        guard !noCWD.contains(path) else { return nil }
+        switch Self.readCWD(path) {
+        case .found(let cwd): cwdByPath[path] = cwd; return cwd
+        case .noFolder: noCWD.insert(path); return nil
+        case .incomplete: return nil   // still being written: retried next scan
+        }
+    }
+
+    enum FirstLine: Equatable {
+        case found(String)
+        /// The first line is complete, or the read hit its bound, and names no folder.
+        case noFolder
+        /// A short first line with no newline yet.
+        case incomplete
     }
 
     /// The `cwd` of the `session_meta` first line. Read as a bounded prefix,
     /// since that line also carries the full system prompt.
-    static func readCWD(_ path: String) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+    static func readCWD(_ path: String) -> FirstLine {
+        let limit = 64 * 1024
+        guard let handle = FileHandle(forReadingAtPath: path) else { return .incomplete }
         defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: 64 * 1024),
-              let text = String(data: data, encoding: .utf8) ?? String(data: data.prefix(32 * 1024), encoding: .utf8),
-              text.contains("\"session_meta\"") else { return nil }
-        let line = text.prefix { $0 != "\n" }
-        guard let key = line.range(of: "\"cwd\":\"") else { return nil }
+        guard let data = try? handle.read(upToCount: limit) else { return .incomplete }
+        let newline = data.firstIndex(of: UInt8(ascii: "\n"))
+        let miss: FirstLine = newline != nil || data.count >= limit ? .noFolder : .incomplete
+        // Decode the first line only, so a later line cut mid-character
+        // cannot fail the read.
+        let bytes = data[..<(newline ?? data.endIndex)]
+        guard let line = String(data: bytes, encoding: .utf8) ?? String(data: bytes.prefix(32 * 1024), encoding: .utf8),
+              line.contains("\"session_meta\"") else { return miss }
+        guard let key = line.range(of: "\"cwd\":\"") else { return miss }
         var value = ""
         var escaped = false
         for char in line[key.upperBound...] {
@@ -93,11 +117,11 @@ public final class CodexTranscripts {
             } else if char == "\\" {
                 escaped = true
             } else if char == "\"" {
-                return value
+                return .found(value)
             } else {
                 value.append(char)
             }
         }
-        return nil
+        return miss
     }
 }

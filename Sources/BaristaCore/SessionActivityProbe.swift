@@ -101,24 +101,28 @@ public struct SessionActivityProbe {
         guard !cwd.isEmpty else { return nil }
         let dir = projectsRoot + "/" + Self.encodeProjectPath(cwd)
         if let sessionID {
-            return modificationDate(dir + "/" + sessionID + ".jsonl")
+            return modificationDate(atPath: dir + "/" + sessionID + ".jsonl")
         }
         return newestModification(inDirectory: dir, suffix: ".jsonl")
-    }
-
-    private func modificationDate(_ path: String) -> Date? {
-        (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
     }
 
     private func newestModification(inDirectory dir: String, suffix: String) -> Date? {
         guard let names = try? fileManager.contentsOfDirectory(atPath: dir) else { return nil }
         var newest: Date?
         for name in names where name.hasSuffix(suffix) {
-            guard let modified = modificationDate(dir + "/" + name) else { continue }
+            guard let modified = modificationDate(atPath: dir + "/" + name) else { continue }
             if newest == nil || modified > newest! { newest = modified }
         }
         return newest
     }
+}
+
+/// A file's modification time from one stat call, nil if it cannot be read.
+/// Cheaper than FileManager's attributes dictionary.
+func modificationDate(atPath path: String) -> Date? {
+    var info = stat()
+    guard stat(path, &info) == 0 else { return nil }
+    return Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000)
 }
 
 /// The order Claude Code's signals are trusted in, as one pure function.
