@@ -6,6 +6,15 @@
     <description>Barista updates</description>
     <language>en</language>
     <item>
+      <title>Barista 0.5.3</title>
+      <pubDate>Wed, 02 Dec 2026 19:11:56 GMT</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>0.5.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45;margin:0 4px}ul{padding-left:18px}li{margin:4px 0}code{font:12px ui-monospace,monospace}</style><p>Settings fit on smaller screens.</p><ul><li><strong>Settings window.</strong> On a screen too short for the whole window, such as a 13-inch MacBook, the settings window now fits on screen and scrolls. Before, its bottom ran off the screen.</li></ul>]]></description>
+      <enclosure url="https://github.com/pedrosousa13/barista/releases/download/v0.5.3/Barista-0.5.3-arm64-mac.zip" length="1900262" type="application/octet-stream" sparkle:edSignature="06VH0a3YTjqNF0S9Oqs4vhhVCRt96ar5Yxdwpbyxxl7fq6TAuNBN+mAWFV/xwg3yVtjiYu8QGpZLHlRmtFbODA=="/>
+    </item>
+    <item>
       <title>Barista 0.5.2</title>
       <pubDate>Wed, 02 Dec 2026 17:07:28 GMT</pubDate>
       <sparkle:version>10</sparkle:version>
