@@ -4,6 +4,19 @@ import XCTest
 /// Integration tests against the live process table.
 final class ProcessScannerTests: XCTestCase {
 
+    func testAppBundleFlagSparesBundledAgentCLIs() {
+        func flagged(_ path: String) -> Bool {
+            ScannedProcess(pid: 1, ppid: 0, name: (path as NSString).lastPathComponent, path: path,
+                           cpuNanos: 0, startTime: Date(), cwd: "").isInAppBundle
+        }
+        XCTAssertTrue(flagged("/Applications/Claude.app/Contents/MacOS/Claude"))
+        XCTAssertTrue(flagged("/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"))
+        XCTAssertTrue(flagged("/Applications/ChatGPT.app/Contents/Resources/plugins/x/scripts/launch_codex_app_tools_mcp"))
+        XCTAssertFalse(flagged("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"))
+        XCTAssertFalse(flagged("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"))
+        XCTAssertFalse(flagged("/opt/homebrew/bin/codex"))
+    }
+
     func testSnapshotFindsRunningProcesses() {
         let processes = ProcessScanner().snapshot()
         XCTAssertFalse(processes.isEmpty, "the process table should never be empty")

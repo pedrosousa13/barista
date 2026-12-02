@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import BaristaCore
 
 protocol SessionScanning {
@@ -38,6 +38,14 @@ final class SessionScanner: SessionScanning {
         var configDir: String?
     }
     private var commandLines: [pid_t: CommandLine] = [:]
+
+    /// Transcript titles, reread only when the transcript changes.
+    private struct CachedTitle {
+        var path: String
+        var modified: Date
+        var title: String?
+    }
+    private var transcriptTitles: [pid_t: CachedTitle] = [:]
 
     func run(rules: [Rule], now: Date) -> Output {
         let agentRules = rules.filter { $0.enabled && $0.kind == .whileAgentWorking }
@@ -159,13 +167,25 @@ final class SessionScanner: SessionScanning {
             }
         }
 
+        var titles: [pid_t: String] = [:]
+        var liveTitles: [pid_t: CachedTitle] = [:]
+        for (pid, info) in claudeSessions {
+            guard let probe = probes[pid] else { continue }
+            if let title = transcriptTitle(pid: pid, info: info, probe: probe, cache: &liveTitles) {
+                titles[pid] = title
+            } else if let name = info.name {
+                titles[pid] = name
+            }
+        }
+        transcriptTitles = liveTitles
+
         var details: [pid_t: Details] = [:]
         let byPID = Dictionary(processes.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
         for process in processes where isAgentProcess(process) {
             let info = claudeSessions[process.pid]
-            let hostPath = Self.hostAppPath(of: process, in: byPID)
+            let hostPath = Self.hostAppPath(of: process, in: byPID, ownerApp: { Self.owningApp(ofHelper: $0) })
             let threadCount = appServers.contains(process.pid) ? Set(appServerThreads.map(\.cwd)).count : 0
-            let detail = Details(title: info?.name ?? (threadCount > 1 ? "\(threadCount) Codex threads" : nil),
+            let detail = Details(title: titles[process.pid] ?? (threadCount > 1 ? "\(threadCount) Codex threads" : nil),
                                  host: hostPath.map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension } ?? info?.hostName,
                                  hostBundlePath: hostPath,
                                  account: accounts[process.pid],
@@ -182,6 +202,25 @@ final class SessionScanner: SessionScanning {
             }),
             details: details
         )
+    }
+
+    /// The transcript's title for a session whose name Claude only derived
+    /// from its folder ("brand-hub-bb"); nil when Claude has a real name or
+    /// the transcript has no title yet.
+    private func transcriptTitle(pid: pid_t, info: ClaudeSessionInfo, probe: SessionActivityProbe,
+                                 cache: inout [pid_t: CachedTitle]) -> String? {
+        guard info.name == nil || info.nameSource == "derived",
+              let id = info.sessionID, let cwd = info.cwd,
+              let path = probe.transcriptPath(cwd: cwd, sessionID: id),
+              let modified = modificationDate(atPath: path) else { return nil }
+        if let cached = transcriptTitles[pid], cached.path == path, cached.modified == modified {
+            cache[pid] = cached
+            return cached.title
+        }
+        let entry = CachedTitle(path: path, modified: modified,
+                                title: SessionActivityProbe.transcriptTitle(atPath: path))
+        cache[pid] = entry
+        return entry.title
     }
 
     private static let defaultClaudeConfigDir = ("~/.claude" as NSString).expandingTildeInPath
@@ -221,16 +260,52 @@ final class SessionScanner: SessionScanning {
 
     /// The outermost app bundle path above the process
     /// ("/Applications/T3 Code.app"), for bringing that app forward.
-    static func hostAppPath(of process: ScannedProcess, in byPID: [pid_t: ScannedProcess]) -> String? {
+    ///
+    /// An ancestor missing from the snapshot (root's /usr/bin/login, which
+    /// Ghostty and Rex start shells through) is stepped over via `parentOf`.
+    /// A background helper app (Rex's "Rex Server", launched by launchd) is
+    /// swapped for the app it belongs to via `ownerApp`.
+    static func hostAppPath(of process: ScannedProcess, in byPID: [pid_t: ScannedProcess],
+                            parentOf: (pid_t) -> pid_t? = ProcessScanner.parentPID(of:),
+                            ownerApp: (String) -> String? = { _ in nil }) -> String? {
         var pid = process.ppid
         for _ in 0..<32 where pid > 1 {
-            guard let ancestor = byPID[pid] else { return nil }
+            guard let ancestor = byPID[pid] else {
+                guard let parent = parentOf(pid) else { return nil }
+                pid = parent
+                continue
+            }
             if let range = ancestor.path.range(of: ".app/") {
-                return String(ancestor.path[..<range.lowerBound]) + ".app"
+                let bundle = String(ancestor.path[..<range.lowerBound]) + ".app"
+                return ownerApp(bundle) ?? bundle
             }
             pid = ancestor.ppid
         }
         return nil
+    }
+
+    /// For a background-only helper bundle, the running regular app whose
+    /// bundle id prefixes the helper's ("com.superlogical.rex" for
+    /// "com.superlogical.rex.server"). Nil for ordinary apps.
+    static func owningApp(ofHelper bundlePath: String,
+                          runningApps: () -> [(bundleID: String, path: String)] = runningRegularApps) -> String? {
+        guard let info = Bundle(path: bundlePath)?.infoDictionary,
+              let helperID = info["CFBundleIdentifier"] as? String else { return nil }
+        let background = (info["LSUIElement"] as? Bool) == true || (info["LSUIElement"] as? String) == "1"
+            || (info["LSBackgroundOnly"] as? Bool) == true || (info["LSBackgroundOnly"] as? String) == "1"
+        guard background else { return nil }
+        return runningApps()
+            .filter { helperID.hasPrefix($0.bundleID + ".") }
+            .max { $0.bundleID.count < $1.bundleID.count }?
+            .path
+    }
+
+    private static func runningRegularApps() -> [(bundleID: String, path: String)] {
+        NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy == .regular, let id = app.bundleIdentifier,
+                  let path = app.bundleURL?.path else { return nil }
+            return (id, path)
+        }
     }
 
     /// Claude's session id from `--session-id X`, `--resume X` or the `=` forms.

@@ -39,15 +39,22 @@ public struct ScannedProcess: Equatable {
         self.startTime = startTime
         self.cwd = cwd
         self.lowercasedName = name.lowercased()
-        self.isInAppBundle = Self.utf8(path, contains: "/Contents/MacOS/") || Self.utf8(path, contains: ".app/")
+        let inBundle = Self.utf8(path, contains: "/Contents/MacOS/") || Self.utf8(path, contains: ".app/")
+        // An agent CLI an app ships in its Resources (ChatGPT's bundled codex)
+        // is the real agent, not the app's GUI. Exact name only, so tools
+        // like "launch_codex_app_tools_mcp" stay out.
+        let bundledAgentCLI = Self.utf8(path, contains: "/Contents/Resources/")
+            && AgentPresets.allProcessNames.contains(lowercasedName)
+        self.isInAppBundle = inBundle && !bundledAgentCLI
         var tokens = Set(path.split(separator: "/").map { $0.lowercased() })
         tokens.insert(lowercasedName)
         self.tokens = tokens
     }
 
-    /// True when the executable lives inside a .app bundle. Installed CLI
-    /// agents never do, so this filters out GUI apps (Anthropic's Claude
-    /// desktop app and its "Claude Helper" processes) from agent matching.
+    /// True when the executable lives inside a .app bundle, so it is a GUI
+    /// app (Anthropic's Claude desktop app and its "Claude Helper" processes)
+    /// and not an agent. Exception: an agent CLI under an app's
+    /// Contents/Resources named exactly like the agent is not flagged.
     /// Computed once at init: it is checked for every process on every pass.
     public let isInAppBundle: Bool
 
@@ -299,6 +306,17 @@ public final class ProcessScanner {
             }
         }
         return (args, environment)
+    }
+
+    /// Parent pid via sysctl KERN_PROC_PID, which also answers for processes
+    /// another user owns (root's /usr/bin/login between a terminal and its
+    /// shell), where libproc declines and the snapshot has no entry.
+    public static func parentPID(of pid: pid_t) -> pid_t? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        return info.kp_eproc.e_ppid
     }
 
     /// Working directory via PROC_PIDVNODEPATHINFO. Works for same-user

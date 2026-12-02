@@ -9,11 +9,15 @@ public struct ClaudeSessionInfo: Equatable {
     public var status: String?      // "busy" while mid-turn, "idle" at a prompt
     public var entrypoint: String?  // e.g. "t3-code"
     public var cwd: String?         // the session's project directory
+    /// "derived" when Claude made `name` from the folder, not a real title.
+    public var nameSource: String?
 
     public init(sessionID: String? = nil, name: String? = nil,
-                status: String? = nil, entrypoint: String? = nil, cwd: String? = nil) {
+                status: String? = nil, entrypoint: String? = nil, cwd: String? = nil,
+                nameSource: String? = nil) {
         self.sessionID = sessionID
         self.name = name
+        self.nameSource = nameSource
         self.status = status
         self.entrypoint = entrypoint
         self.cwd = cwd
@@ -90,7 +94,44 @@ public struct SessionActivityProbe {
                                  name: json["name"] as? String,
                                  status: json["status"] as? String,
                                  entrypoint: json["entrypoint"] as? String,
-                                 cwd: json["cwd"] as? String)
+                                 cwd: json["cwd"] as? String,
+                                 nameSource: json["nameSource"] as? String)
+    }
+
+    /// The session's transcript file, or nil without a folder.
+    public func transcriptPath(cwd: String, sessionID: String) -> String? {
+        guard !cwd.isEmpty else { return nil }
+        return projectsRoot + "/" + Self.encodeProjectPath(cwd) + "/" + sessionID + ".jsonl"
+    }
+
+    /// The newest title Claude wrote to a transcript: a `/rename` title
+    /// ("custom-title") or its own summary ("ai-title"), the one terminals
+    /// such as Rex show. Claude repeats the entry through the session, so
+    /// only the file's tail is read.
+    public static func transcriptTitle(atPath path: String, tailBytes: Int = 256 * 1024) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+        guard let size = try? handle.seekToEnd() else { return nil }
+        try? handle.seek(toFileOffset: size > UInt64(tailBytes) ? size - UInt64(tailBytes) : 0)
+        guard let data = try? handle.readToEnd() else { return nil }
+        return transcriptTitle(inTail: data)
+    }
+
+    static func transcriptTitle(inTail data: Data) -> String? {
+        let markers: [(type: Data, key: String)] = [
+            (Data(#""type":"ai-title""#.utf8), "aiTitle"),
+            (Data(#""type":"custom-title""#.utf8), "customTitle"),
+        ]
+        // Lines from the end; the first may be cut by the tail, which only
+        // makes it fail to parse.
+        for line in data.split(separator: UInt8(ascii: "\n")).reversed() {
+            guard let marker = markers.first(where: { line.range(of: $0.type) != nil }),
+                  let json = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
+                  let title = json[marker.key] as? String, !title.isEmpty
+            else { continue }
+            return title
+        }
+        return nil
     }
 
     /// Last transcript write for a Claude Code session with this working
@@ -119,7 +160,7 @@ public struct SessionActivityProbe {
 
 /// A file's modification time from one stat call, nil if it cannot be read.
 /// Cheaper than FileManager's attributes dictionary.
-func modificationDate(atPath path: String) -> Date? {
+public func modificationDate(atPath path: String) -> Date? {
     var info = stat()
     guard stat(path, &info) == 0 else { return nil }
     return Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000)

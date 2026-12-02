@@ -120,4 +120,27 @@ final class ClaudeTurnSignalTests: XCTestCase {
         XCTAssertNil(ClaudeTurnSignal.lastActive(hasRunningJob: false, isBusy: nil,
                                                  sessionTranscript: { nil }, directoryTranscript: nil, now: now))
     }
+
+    func testTranscriptTitleTakesNewestTitleEntry() {
+        let tail = """
+        ","type":"user"}
+        {"type":"ai-title","aiTitle":"Old title","sessionId":"s"}
+        {"type":"assistant","message":{"content":"mentions \\"type\\":\\"ai-title\\" in text"}}
+        {"type":"ai-title","aiTitle":"LiveStory Visual Editor live typing","sessionId":"s"}
+        {"type":"user","message":"hi"}
+        """
+        XCTAssertEqual(SessionActivityProbe.transcriptTitle(inTail: Data(tail.utf8)),
+                       "LiveStory Visual Editor live typing")
+        XCTAssertNil(SessionActivityProbe.transcriptTitle(inTail: Data(#"{"type":"user"}"#.utf8)))
+    }
+
+    func testTranscriptTitleReadsFileTail() throws {
+        let path = NSTemporaryDirectory() + UUID().uuidString + ".jsonl"
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let filler = String(repeating: "{\"type\":\"user\"}\n", count: 100)
+        try (#"{"type":"custom-title","customTitle":"Renamed"}"# + "\n" + filler)
+            .write(toFile: path, atomically: true, encoding: .utf8)
+        XCTAssertEqual(SessionActivityProbe.transcriptTitle(atPath: path), "Renamed")
+        XCTAssertNil(SessionActivityProbe.transcriptTitle(atPath: path, tailBytes: 200))
+    }
 }

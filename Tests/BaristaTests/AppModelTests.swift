@@ -325,6 +325,31 @@ final class SessionScannerHelperTests: XCTestCase {
         XCTAssertEqual(SessionScanner.hostAppPath(of: vscodeAgent, in: withHelper), "/Applications/Visual Studio Code.app")
     }
 
+    func testHostAppWalksPastUnreadableLoginAndMapsHelperToOwner() {
+        func proc(_ pid: pid_t, _ ppid: pid_t, _ path: String) -> ScannedProcess {
+            ScannedProcess(pid: pid, ppid: ppid, name: (path as NSString).lastPathComponent, path: path,
+                           cpuNanos: 0, startTime: Date(), cwd: "")
+        }
+        // Rex: claude -> zsh -> /usr/bin/login (root, not in snapshot) -> Rex Server helper.
+        let server = proc(30, 1, "/Users/me/Library/Application Support/rex/Rex Server.app/Contents/MacOS/rex")
+        let shell = proc(32, 31, "/bin/zsh")
+        let agent = proc(33, 32, "/usr/local/bin/claude")
+        let byPID = Dictionary(uniqueKeysWithValues: [server, shell, agent].map { ($0.pid, $0) })
+        let parents: [pid_t: pid_t] = [31: 30]
+        XCTAssertNil(SessionScanner.hostAppPath(of: agent, in: byPID, parentOf: { _ in nil }))
+        XCTAssertEqual(SessionScanner.hostAppPath(of: agent, in: byPID, parentOf: { parents[$0] }),
+                       "/Users/me/Library/Application Support/rex/Rex Server.app")
+        XCTAssertEqual(SessionScanner.hostAppPath(of: agent, in: byPID, parentOf: { parents[$0] },
+                                                  ownerApp: { _ in "/Applications/Rex.app" }),
+                       "/Applications/Rex.app")
+    }
+
+    func testOwningAppIgnoresNonHelpers() {
+        // A regular app bundle (no LSUIElement) is its own host.
+        XCTAssertNil(SessionScanner.owningApp(ofHelper: "/System/Applications/Calculator.app",
+                                              runningApps: { [("com.apple", "/x.app")] }))
+    }
+
     func testLabelsClaudeAccounts() {
         XCTAssertEqual(SessionScanner.accountLabel(configDir: NSHomeDirectory() + "/.claude-personal"), "personal")
         XCTAssertEqual(SessionScanner.accountLabel(configDir: "/Volumes/work/claude-config"), "claude-config")
