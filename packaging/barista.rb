@@ -3,8 +3,8 @@
 # Update `version` and `sha256` from `scripts/release.sh` output, then the
 # release artifact URL resolves automatically.
 cask "barista" do
-  version "0.5.1"
-  sha256 "d0304423b43c3ad49e24f3985b96d6ab6dab06868613495a079b80ae3a6b3032"
+  version "0.5.2"
+  sha256 "106dafdff04d4ea4a369d4e7db622f8cdba6ec1667ed58fa831aa9efbf46e36d"
 
   url "https://github.com/pedrosousa13/barista/releases/download/v#{version}/Barista-#{version}-arm64-mac.zip"
   name "Barista"

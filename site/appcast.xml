@@ -6,6 +6,15 @@
     <description>Barista updates</description>
     <language>en</language>
     <item>
+      <title>Barista 0.5.2</title>
+      <pubDate>Wed, 02 Dec 2026 17:07:28 GMT</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>0.5.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<style>body{font:13px -apple-system,sans-serif;line-height:1.45;margin:0 4px}ul{padding-left:18px}li{margin:4px 0}code{font:12px ui-monospace,monospace}</style><p>Better at telling which app a session runs in, and what it is called.</p><ul><li><strong>Rex and Ghostty.</strong> Sessions started in these terminals now show the app's name, and clicking the row brings that app forward. Barista used to stop at the system login step these terminals start shells through.</li><li><strong>Session titles.</strong> When Claude Code names a session only after its folder, Barista now shows the title Claude wrote for the conversation, the same one your terminal shows.</li><li><strong>Codex in ChatGPT.</strong> The Codex that ships inside the ChatGPT app now counts like any other Codex install.</li><li><strong>No focus ring on open.</strong> Opening the popover no longer highlights the "Keep the screen on too" checkbox. Tab still reaches it.</li></ul>]]></description>
+      <enclosure url="https://github.com/pedrosousa13/barista/releases/download/v0.5.2/Barista-0.5.2-arm64-mac.zip" length="1897227" type="application/octet-stream" sparkle:edSignature="T+21KGRSoGKzHq/0ZTROQR1mFkz19mm/DSW5j4SCSzV9UvxKMTrXtMfG+zMpcXZdUjP2cJuGu6Kw7N8QRT5xDw=="/>
+    </item>
+    <item>
       <title>Barista 0.5.1</title>
       <pubDate>Tue, 01 Dec 2026 08:44:31 GMT</pubDate>
       <sparkle:version>9</sparkle:version>
