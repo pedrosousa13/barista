@@ -8,6 +8,9 @@ struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var updater: Updater
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    /// A fixed height when the full form would not fit on screen; the form
+    /// then scrolls. Nil sizes the window to the whole form.
+    var height: CGFloat?
 
     var body: some View {
         Form {
@@ -82,7 +85,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+        .modifier(SettingsHeight(height: height))
         .onAppear { opensAtLogin = SMAppService.mainApp.status == .enabled }
     }
 
@@ -149,5 +152,17 @@ struct SettingsView: View {
             NSLog("Barista: could not change open at login: \(error)")
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+private struct SettingsHeight: ViewModifier {
+    let height: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let height {
+            content.frame(height: height)
+        } else {
+            content.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

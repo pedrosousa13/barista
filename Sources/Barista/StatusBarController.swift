@@ -227,19 +227,51 @@ final class SettingsWindowController {
     }
 
     func show() {
-        if window == nil {
-            let hosting = NSHostingController(rootView: SettingsView().environmentObject(model).environmentObject(updater))
+        let screen = window?.screen ?? NSScreen.main
+        let root = settingsView(height: fittingHeight(on: screen))
+        let hosting: NSHostingController<AnyView>
+        if let existing = window?.contentViewController as? NSHostingController<AnyView> {
+            hosting = existing
+            hosting.rootView = root
+        } else {
+            hosting = NSHostingController(rootView: root)
             hosting.sizingOptions = [.preferredContentSize]
             let window = SettingsWindow(contentViewController: hosting)
             window.title = "Barista Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
-            window.center()
             self.window = window
         }
+        guard let window else { return }
+        // Size it now, not when SwiftUI next lays out, so it is placed by its
+        // real size: fully on screen.
+        let fitted = hosting.sizeThatFits(in: CGSize(width: 460, height: CGFloat.greatestFiniteMagnitude))
+        window.setContentSize(NSSize(width: 460, height: fitted.height))
+        if !window.isVisible { window.center() }
+        if let visible = (window.screen ?? screen)?.visibleFrame, !visible.contains(window.frame) {
+            var origin = window.frame.origin
+            origin.y = min(max(origin.y, visible.minY), visible.maxY - window.frame.height)
+            origin.x = min(max(origin.x, visible.minX), visible.maxX - window.frame.width)
+            window.setFrameOrigin(origin)
+        }
         Self.activateApp()
-        window?.makeKeyAndOrderFront(nil)
-        window?.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
+
+    private func settingsView(height: CGFloat?) -> AnyView {
+        AnyView(SettingsView(height: height).environmentObject(model).environmentObject(updater))
+    }
+
+    /// Nil when the whole form fits on the screen, else the tallest content
+    /// height that does: the visible frame less the title bar and a margin.
+    private func fittingHeight(on screen: NSScreen?) -> CGFloat? {
+        guard let screen else { return nil }
+        let titleBar = NSWindow.frameRect(forContentRect: .zero, styleMask: [.titled, .closable]).height
+        let available = screen.visibleFrame.height - titleBar - 40
+        let full = NSHostingController(rootView: settingsView(height: nil))
+            .sizeThatFits(in: CGSize(width: 460, height: CGFloat.greatestFiniteMagnitude)).height
+        return full > available ? available : nil
     }
 
     /// On macOS 14 and later the old call is only a request; the new one is
