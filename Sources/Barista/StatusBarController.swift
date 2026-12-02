@@ -107,6 +107,9 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         fitPanel()
         SettingsWindowController.activateApp()
         panel.makeKeyAndOrderFront(nil)
+        // Becoming key focuses the first control (the screen-on checkbox) and
+        // draws its focus ring. Start with nothing focused; Tab still reaches it.
+        panel.makeFirstResponder(nil)
         statusItem.button?.highlight(true)
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             Task { @MainActor in self?.closePanel() }
