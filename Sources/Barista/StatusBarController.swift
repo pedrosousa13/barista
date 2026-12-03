@@ -24,6 +24,8 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     private var updatePending = false
     private var symbolImages: [String: NSImage] = [:]
     private var shownCount: Int?
+    /// When the panel last closed, so the click that closed it does not reopen it.
+    private var lastClose = Date.distantPast
 
     init(model: AppModel) {
         self.model = model
@@ -99,7 +101,14 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     // MARK: - Panel
 
     @objc private func togglePanel() {
-        panel.isVisible ? closePanel() : openPanel()
+        if panel.isVisible {
+            closePanel()
+        } else if Date().timeIntervalSince(lastClose) > 0.3 {
+            // A click on the status item takes key from the open panel, which
+            // closes it, before the button's action runs. That click meant
+            // "close", so it must not reopen the panel.
+            openPanel()
+        }
     }
 
     func openPanel() {
@@ -118,6 +127,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
 
     func closePanel() {
         guard panel.isVisible else { return }
+        lastClose = Date()
         panel.orderOut(nil)
         model.popoverVisible = false
         statusItem.button?.highlight(false)
